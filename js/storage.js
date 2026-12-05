@@ -70,6 +70,7 @@ function newSession(name = 'Session 1') {
     flights: [{ name: 'A', count: '10' }, { name: 'B', count: '10' }],
     overrides: { squat: '', bench: '', dead: '' },   // actual start time of a lift, if entered
     useMeasured: true,                                 // live tracking: use measured pace
+    checked: {},                                       // sections marked "checked": { session: true }
     live: emptyLive(),                                 // live tracking taps per lift
   };
 }
@@ -87,6 +88,7 @@ function newLifter(session = state?.sessions?.[0]) {
     attempts: { squat: ['', '', ''], bench: ['', '', ''], dead: ['', '', ''] }, // planned (text, may be a range)
     results: newResults(),                                               // meet day: {res: ''|'good'|'miss', w: taken}
     quals: { collegiate: '', rawNats: '' },                              // manual overrides of qualifying totals
+    checked: {},                                                         // sections marked "checked": { info, dayof, attempts, totals, squat, bench, dead }
     warmups: Object.fromEntries(LIFTS.map(L =>
       [L, defaultWarmup(L)])),
   };
@@ -95,7 +97,7 @@ function newLifter(session = state?.sessions?.[0]) {
 function defaultState() {
   return {
     version: SCHEMA,
-    meet: { name: '', date: '', unit: 'kg', roundTo: '2.5', bar: '20', collars: false, secPerAttempt: '60', conflictMin: '2' },
+    meet: { name: '', date: '', unit: 'kg', roundTo: '2.5', bar: '20', collars: false, secPerAttempt: '60', conflictMin: '2', checked: {} },
     sessions: [newSession()],
     lifters: [],
     qt: {},   // cached USAPL qualifying totals
@@ -132,6 +134,7 @@ function normalizePlan(plan) {
   if (!isObject(plan)) plan = d;
   plan.version = Math.max(toNumber(plan.version) || SCHEMA, SCHEMA);
   plan.meet = { ...d.meet, ...(isObject(plan.meet) ? plan.meet : {}) };
+  plan.meet.checked = cleanChecked(plan.meet.checked);
 
   const sessions = (Array.isArray(plan.sessions) ? plan.sessions : []).filter(isObject);
   plan.sessions = (sessions.length ? sessions : d.sessions).map(normalizeSession);
@@ -153,6 +156,7 @@ function normalizeSession(s) {
     id: s.id || base.id,
     flights: flights.length ? flights : [{ name: 'A', count: '10' }],
     overrides: { ...base.overrides, ...(isObject(s.overrides) ? s.overrides : {}) },
+    checked: cleanChecked(s.checked),
     live: Object.fromEntries(LIFTS.map(L =>
       [L, { taps: (Array.isArray(s.live?.[L]?.taps) ? s.live[L].taps : []).filter(isObject) }])),
   };
@@ -171,6 +175,7 @@ function normalizeLifter(l, sessions) {
     pos: { ...base.pos, ...(isObject(l.pos) ? l.pos : {}) },
     rack: { ...base.rack, ...(isObject(l.rack) ? l.rack : {}) },
     quals: { ...base.quals, ...(isObject(l.quals) ? l.quals : {}) },
+    checked: cleanChecked(l.checked),
     attempts: {}, results: {}, warmups: {},
   };
   if (!sessions.some(s => s.id === out.sessionId)) out.sessionId = sessions[0].id;
@@ -187,6 +192,11 @@ function normalizeLifter(l, sessions) {
     out.warmups[L] = normalizeWarmup(l.warmups?.[L], L);
   }
   return out;
+}
+
+/** "checked" marks: keep only true/false values. */
+function cleanChecked(c) {
+  return isObject(c) ? Object.fromEntries(Object.entries(c).filter(([, v]) => typeof v === 'boolean')) : {};
 }
 
 function normalizeWarmup(w, lift) {

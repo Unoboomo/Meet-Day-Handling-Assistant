@@ -20,10 +20,16 @@ function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, ch => map[ch]);
 }
 
-/** Read a number typed by a person ("147,5" works too). Returns null if it isn't one. */
+/* A "*" anywhere in a field means "still to fill in": the field is highlighted (see ui.js),
+   and the maths below ignores the "*" (so "200*" still counts as 200). */
+const TODO_MARK = '*';
+const hasTodo = value => typeof value === 'string' && value.includes(TODO_MARK);
+const withoutTodo = value => String(value ?? '').split(TODO_MARK).join('');
+
+/** Read a number typed by a person ("147,5" and "200*" work too). Returns null if it isn't one. */
 function toNumber(value) {
   if (value == null || typeof value === 'object') return null;
-  const n = parseFloat(String(value).trim().replace(',', '.'));
+  const n = parseFloat(withoutTodo(value).trim().replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 }
 
@@ -43,7 +49,7 @@ function formatWeight(w) {
  * Returns { lo, hi } (equal for a single number) or null if it can't be read.
  */
 function parseAttempt(text) {
-  const s = String(text ?? '').trim().replace(/\s*(kgs?|lbs?)\.?$/i, '');
+  const s = withoutTodo(text).trim().replace(/\s*(kgs?|lbs?)\.?$/i, '');
   if (!s) return null;
   // separators: - – — / "to", or just a space ("200 205")
   const range = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:-|–|—|\/|to|\s)\s*(\d+(?:[.,]\d+)?)$/i);

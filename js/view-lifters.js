@@ -13,8 +13,12 @@ function viewLifters() {
       <p>Add one on the left, paste them from a spreadsheet under <b>Save / Load</b>, or load the example data there to try things out.</p></div></div>`;
   }
   const times = attemptTimes(lifter);
+  const todos = countTodos(lifter);
   return `<div class="layout">${roster}<div>
-    ${lifterInfoCard(lifter, times)}
+    ${todos ? `<div class="todo-note">✱ ${todos} field${todos === 1 ? '' : 's'} marked with * still to fill in (highlighted below).</div>` : ''}
+    ${times ? '' : `<div class="warnbox">Times can't be calculated yet. Check that this lifter's flight exists in the session and that the session has a start time (Meet &amp; Flights tab).</div>`}
+    ${lifterInfoCard(lifter)}
+    ${meetDayCard(lifter)}
     ${attemptsCard(lifter, times)}
     ${totalsCard(lifter)}
     ${LIFTS.map(L => warmupCard(lifter, L, times)).join('')}
@@ -27,21 +31,26 @@ function rosterHTML() {
   const items = state.lifters.map(l => {
     const cls = l.cls ? ` · ${esc(l.sex)} ${esc(l.cls)}kg` : '';
     const openers = LIFTS.map(L => formatRange(parseAttempt(l.attempts[L][0]))).join(' / ');
+    const todos = countTodos(l);
     return `<button class="ros ${l.id === state.ui.sel ? 'on' : ''}" data-act="selectLifter" data-id="${l.id}">
-      <b>${esc(l.name || 'Unnamed')}</b><span>${esc(sessionOf(l)?.name || '')} · Flight ${esc(l.flight)}${cls}</span><span>${openers}</span></button>`;
+      <b>${esc(l.name || 'Unnamed')}</b><span>${esc(sessionOf(l)?.name || '')} · Flight ${esc(l.flight)}${cls}</span><span>${openers}</span>
+      ${todos ? `<span class="todo-count">✱ ${todos} to fill in</span>` : ''}${checkedProgress(l)}</button>`;
   }).join('');
   return `<aside class="roster">${items}<button class="btn pri" data-act="addLifter" style="width:100%;margin-top:4px">+ Add lifter</button></aside>`;
 }
 
+/** "✓ 5/7 checked" for the roster. */
+function checkedProgress(l) {
+  const n = LIFTER_SECTIONS.filter(k => l.checked?.[k] === true).length;
+  if (!n) return '';
+  return `<span class="check-count ${n === LIFTER_SECTIONS.length ? 'all' : ''}">✓ ${n}/${LIFTER_SECTIONS.length} checked</span>`;
+}
+
 /* ---------- Lifter details ---------- */
 
-function lifterInfoCard(l, times) {
+function lifterInfoCard(l) {
   const session = sessionOf(l);
-  return `<div class="card">
-    <div class="card-h"><h2>Lifter</h2><div class="actions">
-      ${button('Duplicate', 'duplicateLifter', {}, 'btn sm')}${button('Delete', 'deleteLifter', {}, 'btn sm danger')}</div></div>
-    ${times ? '' : `<div class="warnbox">Times can't be calculated yet. Check that this lifter's flight exists in the session and that the session has a start time (Meet &amp; Flights tab).</div>`}
-    <div class="grid">
+  const body = `<div class="grid">
       <label>Name ${field('lifter', 'name', l.name, { mode: 'text', caps: true })}</label>
       <label>Sex ${dropdown('lifter', 'sex', l.sex, [['', '— choose —'], ['F', 'Female'], ['M', 'Male']])}</label>
       <label>Weight class ${dropdown('lifter', 'cls', l.cls, weightClassChoices(l))}</label>
@@ -51,28 +60,33 @@ function lifterInfoCard(l, times) {
       <label>Session ${dropdown('lifter', 'sessionId', l.sessionId, state.sessions.map(s => [s.id, s.name]))}</label>
       <label>Flight ${dropdown('lifter', 'flight', l.flight, flightChoices(l, session))}</label>
     </div>
-    ${meetDayDetails(l)}
-    <label style="margin-top:12px">Notes ${field('lifter', 'notes', l.notes, { mode: 'text', placeholder: 'cues, gear, anything else…' })}</label>
-  </div>`;
+    <label style="margin-top:12px">Notes ${field('lifter', 'notes', l.notes, { mode: 'text', placeholder: 'cues, gear, anything else…' })}</label>`;
+  return checkableCard({
+    scope: 'lifter', key: 'info', title: 'Lifter', body,
+    todos: countTodos({ name: l.name, notes: l.notes, division: l.division, flight: l.flight, cls: l.cls }),
+    actions: button('Duplicate', 'duplicateLifter', {}, 'btn sm') + button('Delete', 'deleteLifter', {}, 'btn sm danger'),
+  });
 }
 
 /**
  * Lifting order and rack heights, grouped by lift. Both are confirmed at weigh-ins:
  * order depends on everyone's openers; rack heights are set on the meet's own racks.
  */
-function meetDayDetails(l) {
+function meetDayCard(l) {
   const order = L => `<label>Order # ${field('lifter', 'pos.' + L, l.pos[L], { mode: 'numeric' })}</label>`;
   const rack = (key, label) => `<label>${label} ${field('lifter', 'rack.' + key, l.rack[key], { mode: 'text', placeholder: 'e.g. 12' })}</label>`;
-  return `<div class="dayof">
-    <h3>Meet-day details <span class="hint">(confirm at weigh-ins)</span></h3>
-    <div class="dayof-grid">
+  const body = `<div class="dayof-grid">
       <div class="lift-squat"><b>Squat</b>${order('squat')}${rack('squat', 'Rack height')}</div>
       <div class="lift-bench"><b>Bench</b>${order('bench')}${rack('bench', 'Rack height')}${rack('benchSafety', 'Safety height')}</div>
       <div class="lift-dead"><b>Deadlift</b>${order('dead')}</div>
     </div>
     <p class="hint" style="margin:8px 0 0">Order # = where they open in the flight (1 = first). It sets the warm-up times, so update it once openers are in.
-      Rack heights show next to each attempt on the Timeline and in the PDF.</p>
-  </div>`;
+      Rack heights show next to each attempt on the Timeline and in the PDF.</p>`;
+  return checkableCard({
+    scope: 'lifter', key: 'dayof', cls: 'dayof', body,
+    title: 'Meet-day details <span class="hint">(confirm at weigh-ins)</span>',
+    todos: countTodos({ pos: l.pos, rack: l.rack }),
+  });
 }
 
 /** Weight classes for the lifter's sex, plus their current value if it isn't one. */
@@ -104,11 +118,14 @@ function attemptsCard(l, times) {
       <th scope="row">${LIFT_NAME[L]}${liftSummary(P.per[L])}</th>
       ${[0, 1, 2].map(n => attemptCell(l, L, n, times)).join('')}
     </tr>`).join('');
-  return `<div class="card">
-    <h2>Attempt selections <span class="hint">(${meetUnit()}; single numbers or ranges like 200-205)</span></h2>
-    <p class="hint" style="margin-top:-4px">On meet day: tap ✓ or ✗ after each attempt, and type the weight actually taken if it differs from the plan or the plan was a range. Totals below update from real results.</p>
+  const body = `<p class="hint" style="margin-top:-4px">On meet day: tap ✓ or ✗ after each attempt, and type the weight actually taken if it differs from the plan or the plan was a range. Totals below update from real results.</p>
     <div class="tw"><table class="att"><thead><tr><th></th>${ORDINAL.map(o => `<th>${o}</th>`).join('')}</tr></thead>
-    <tbody>${rows}</tbody></table></div></div>`;
+    <tbody>${rows}</tbody></table></div>`;
+  return checkableCard({
+    scope: 'lifter', key: 'attempts', body,
+    title: `Attempt selections <span class="hint">(${meetUnit()}; single numbers or ranges like 200-205)</span>`,
+    todos: countTodos(l.attempts) + countTodos(l.results),
+  });
 }
 
 function liftSummary(p) {
@@ -119,7 +136,7 @@ function liftSummary(p) {
 
 function attemptCell(l, L, n, times) {
   const planned = parseAttempt(l.attempts[L][n]);
-  const unreadable = l.attempts[L][n] && !planned;
+  const unreadable = withoutTodo(l.attempts[L][n]).trim() && !planned;   // "*" alone = to do, not an error
   const result = l.results[L][n];
   const taken = toNumber(result.w);
   // "good" but we can't tell the weight: plan was a range (or empty) and nothing typed in "taken"
@@ -183,7 +200,7 @@ function totalsCard(l) {
         ${P.per.squat.done && P.per.bench.done ? '(both done)' : '(incl. planned attempts still to come)'}</td>
       <td><b>${liveNeed(qCol)}</b></td><td><b>${liveNeed(qNat)}</b></td></tr>`;
 
-  return `<div class="card"><h2>Totals &amp; qualifying</h2>
+  const body = `
     ${sheetError}
     <div class="row" style="align-items:flex-start">
       ${qualifyingBox(l, 'col', 'quals.collegiate', 'Collegiate Nats')}
@@ -194,7 +211,8 @@ function totalsCard(l) {
       <tr><td colspan="2" class="hint">Deadlift needed after making SQ+BP 2nds / 3rds (low end)</td>
         <td>${plannedNeed(qCol, 1)} / ${plannedNeed(qCol, 2)}</td><td>${plannedNeed(qNat, 1)} / ${plannedNeed(qNat, 2)}</td></tr>
       ${liveRows}
-    </tbody></table></div></div>`;
+    </tbody></table></div>`;
+  return checkableCard({ scope: 'lifter', key: 'totals', title: 'Totals &amp; qualifying', body, todos: countTodos(l.quals) });
 }
 
 /** Big number for one qualifying total + where it came from + override box. */
@@ -226,10 +244,7 @@ function warmupCard(l, L, times) {
     <td>${formatRange(opener)}${opener ? ' ' + unit + otherUnitRangeHTML(opener) : ''}</td>
     <td>${opener ? platesPerSide(opener.lo, true) : ''}</td><td>${formatTime(calc.opener)}</td><td></td><td></td></tr>`;
 
-  return `<div class="card wu lift-${L}">
-    <div class="card-h"><h3>${LIFT_NAME[L]} warm-ups</h3><div class="actions">${warmupCopyButtons(l, L)}
-      ${button('Reset to default', 'resetWarmups', { l: L }, 'btn sm')}</div></div>
-    <div class="row">
+  const body = `    <div class="row">
       <label>Percentages based on ${dropdown('lifter', `warmups.${L}.base`, plan.base,
         [['squat', 'Squat opener'], ['bench', 'Bench opener'], ['dead', 'Deadlift opener'], ['custom', 'A weight I enter']])}</label>
       ${plan.base === 'custom' ? `<label>Base weight (${unit}) ${field('lifter', `warmups.${L}.custom`, plan.custom)}</label>` : ''}
@@ -248,7 +263,12 @@ function warmupCard(l, L, times) {
       ${collarsCheckbox()}
       <span class="hint">“or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit};
         plates are per side on a ${formatWeight(barWeight())} ${unit} bar${warmupCollars() ? ` with ${formatWeight(collarWeight())} ${unit} collars` : ', no collars'}. Opener plates always include collars (platform).</span>
-    </div></div>`;
+    </div>`;
+  return checkableCard({
+    scope: 'lifter', key: L, cls: `wu lift-${L}`, heading: 'h3', body,
+    title: `${LIFT_NAME[L]} warm-ups`, todos: countTodos(plan),
+    actions: warmupCopyButtons(l, L) + button('Reset to default', 'resetWarmups', { l: L }, 'btn sm'),
+  });
 }
 
 /** Stretching / mobility before the first warm-up set: minutes + notes, and when to start. */

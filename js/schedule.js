@@ -143,9 +143,13 @@ function nextSlot(session, slot) {
   return f >= counts.length ? null : { f, r, p };
 }
 
+/** Slowest and fastest believable pace, in minutes per attempt (0.4 min = 24 s). */
+const PACE_LIMITS = { min: 0.4, max: 4 };
+
 /**
  * Real pace (minutes per attempt) from up to the last 8 taps in the current flight.
  * Needs taps spanning at least 3 attempts; ignores silly values (<24 s or >4 min).
+ * A rejected value means the planned pace is used instead.
  */
 function measuredPace(session, lift) {
   const anchor = liveAnchor(session, lift);
@@ -156,7 +160,7 @@ function measuredPace(session, lift) {
   const slots = slotIndex(session, last.f, last.r, last.p) - slotIndex(session, first.f, first.r, first.p);
   if (slots < 3) return null;
   const pace = (last.at - first.at) / slots;
-  return pace >= 0.4 && pace <= 4 ? pace : null;
+  return pace >= PACE_LIMITS.min && pace <= PACE_LIMITS.max ? pace : null;
 }
 
 /** Record "this slot is starting now". Old/invalid taps are cleared first. */
@@ -181,7 +185,7 @@ function warmupBase(lifter, lift) {
 
 /** Weight of one warm-up set: a fixed weight / "bar" wins, else % of base, rounded. */
 function warmupSetWeight(set, base) {
-  const fixed = String(set.fixed || '').trim().toLowerCase();
+  const fixed = withoutTodo(set.fixed).trim().toLowerCase();
   if (fixed === 'bar') return barWeight();
   if (toNumber(fixed) != null) return toNumber(fixed);
   if (base != null && toNumber(set.pct) != null) return roundWarmup(base * toNumber(set.pct) / 100);

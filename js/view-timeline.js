@@ -106,12 +106,29 @@ function liveStatus(session, lift, anchor, liftSchedule) {
   }
   const secondsAgo = Math.round((nowMinutes() - anchor.at) * 60);
   const ago = secondsAgo >= 0 && secondsAgo < 6 * 3600 ? ` (${secondsAgo < 90 ? secondsAgo + ' s' : Math.round(secondsAgo / 60) + ' min'} ago)` : '';
-  const pace = `${Math.round(liftSchedule.pace * 60)} s/attempt ${liftSchedule.measured ? '(measured from your taps)' : '(planned. Keep tapping to measure it)'}`;
+  const pace = `${Math.round(liftSchedule.pace * 60)} s/attempt ${liftSchedule.measured ? '(measured from your taps)' : plannedPaceReason(session, lift)}`;
   return `<div class="stat"><span class="pill">LIVE</span> ${LIFT_NAME[lift]}: ${slotText(session, anchor)}</div>
     <div class="hint">marked at ${formatTime(anchor.at)}${ago} · pace ${pace}</div>`;
 }
 
 /** "Alex · 2nd 222.5 — in 11 attempts · ~10:52" for each of my lifters in the session. */
+/** Why the planned pace is still in use (shown in brackets after it). */
+function plannedPaceReason(session, lift) {
+  if (session.useMeasured === false) return '(planned: "Use measured pace" is off)';
+  const taps = (session.live[lift].taps || []).filter(t => tapIsValid(session, t));
+  const anchor = liveAnchor(session, lift);
+  const inFlight = taps.filter(t => t.f === anchor.f);
+  if (inFlight.length >= 2) {
+    const first = inFlight[Math.max(0, inFlight.length - 8)], last = inFlight[inFlight.length - 1];
+    const slots = slotIndex(session, last.f, last.r, last.p) - slotIndex(session, first.f, first.r, first.p);
+    if (slots >= 3) {
+      const seconds = Math.round((last.at - first.at) / slots * 60);
+      return `(planned: your taps are ${seconds} s apart; under 24 s or over 4 min per attempt is ignored)`;
+    }
+  }
+  return '(planned. Keep tapping: it needs taps spanning 3+ attempts)';
+}
+
 function myLiftersUntil(session, lift, anchor) {
   const counts = flightCounts(session);
   const current = slotIndex(session, anchor.f, anchor.r, anchor.p);

@@ -12,6 +12,19 @@ const ACTIONS = {
   tab(b) { state.ui.tab = b.dataset.tab; window.scrollTo(0, 0); },
   dismissNotice() { pageNotice = ''; },
   askConfirm(b) { pendingConfirm = b.dataset.key; },
+  /** "Mark as checked" ⇄ "✓ Checked" on a section. */
+  toggleChecked(b) {
+    const store = checkedStore(b.dataset.s);
+    if (!store) return false;
+    store[b.dataset.key] = !store[b.dataset.key];
+    peeking.delete(peekKey(b.dataset.s, b.dataset.key));
+  },
+  /** "Show" / "Hide" a checked section without un-checking it (not saved). */
+  togglePeek(b) {
+    const k = peekKey(b.dataset.s, b.dataset.key);
+    if (peeking.has(k)) peeking.delete(k); else peeking.add(k);
+    return renderOnly();
+  },
   cancelConfirm() { pendingConfirm = null; },
 
   /* ----- lifters ----- */
@@ -50,6 +63,7 @@ const ACTIONS = {
   resetWarmups(b) {
     const L = b.dataset.l;
     currentLifter().warmups[L] = defaultWarmup(L);
+    currentLifter().checked[L] = false;            // changed: needs a fresh look
   },
   /** Copy this lifter's warm-up for one lift to the same lift of every other lifter (asked first, on the page). */
   applyWarmupsToAll(b) {
@@ -58,6 +72,7 @@ const ACTIONS = {
       if (l === source) continue;
       const base = source.warmups[L].base === 'custom' ? L : source.warmups[L].base;   // custom weights are personal
       l.warmups[L] = { ...clone(source.warmups[L]), base, custom: '', stretchNotes: l.warmups[L].stretchNotes };   // their own notes stay
+      l.checked[L] = false;                         // changed: needs a fresh look
     }
   },
   /** Copy this lifter's warm-up for one lift to their other two lifts (each based on its own opener). */
@@ -67,6 +82,7 @@ const ACTIONS = {
       if (L === from) continue;
       // sets + stretching time copy over; stretching notes stay per lift (hips for squat, shoulders for bench…)
       lifter.warmups[L] = { ...clone(lifter.warmups[from]), base: L, custom: '', basis: lifter.warmups[from].basis, stretchNotes: lifter.warmups[L].stretchNotes };
+      lifter.checked[L] = false;                    // changed: needs a fresh look
     }
   },
 
@@ -172,6 +188,9 @@ const ACTIONS = {
 };
 
 /* ---------- Helpers used by actions ---------- */
+
+/** Re-draw without saving (for view-only changes like Show/Hide). */
+function renderOnly() { render(); return false; }
 
 function sessionById(id) { return state.sessions.find(s => s.id === id); }
 function clearLiveTaps(session) { LIFTS.forEach(L => { session.live[L] = { taps: [] }; }); }

@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (136 checks).
+Meet Day Handler: automated test suite (159 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -208,6 +208,56 @@ async def main():
     check('stretching set to 0 removes the block',await E(pg,"computeWarmups(currentLifter(),'dead').stretch")is None and await E(pg,"allEvents().some(e=>e.lid===currentLifter().id&&e.L==='dead'&&e.kind==='stretch')")==False)
     await pg.click('[data-act=resetWarmups][data-l=squat]'); await pg.click('[data-act=resetWarmups][data-l=bench]'); await pg.click('[data-act=resetWarmups][data-l=dead]')
 
+    # ----- "*" marks fields still to fill in -----
+    await pg.fill('[data-k="attempts.squat.0"]','210*')
+    el=pg.locator('[data-k="attempts.squat.0"]')
+    check('* highlights the field (and it is not an error)',('todo' in (await el.get_attribute('class'))) and ('invalid' not in (await el.get_attribute('class'))))
+    check('* is ignored by the maths ("210*" = 210)',await E(pg,"warmupBase(currentLifter(),'squat')")==210 and await E(pg,"plannedTotals(currentLifter())[0].lo")==595)
+    await pg.fill('[data-k="attempts.bench.2"]','*'); await pg.fill('[data-k="rack.squat"]','*')
+    await pg.fill('[data-k="warmups.dead.sets.0.fixed"]','bar*'); await pg.fill('[data-k="warmups.dead.sets.1.pct"]','55*')
+    check('"*" alone is a to-do, not "can\'t read this"',('invalid' not in (await pg.locator('[data-k="attempts.bench.2"]').get_attribute('class'))) and await pg.locator('text=can’t read this').count()==0)
+    check('"bar*" still means the bar, "55*" still means 55%',await E(pg,"computeWarmups(currentLifter(),'dead').sets.slice(0,2).map(s=>s.weight).join()")=='20,137.5')
+    check('every marked field is highlighted',await pg.locator('#view input.todo').count()==5)
+    check('roster and lifter page show how many are left',await pg.locator('.ros.on .todo-count:has-text("5 to fill in")').count()==1 and await pg.locator('.todo-note:has-text("5 fields")').count()==1)
+    for k,v in [('attempts.squat.0','210'),('attempts.bench.2','147.5-150'),('rack.squat','12'),('warmups.dead.sets.0.fixed',''),('warmups.dead.sets.1.pct','55')]:
+        await pg.fill(f'[data-k="{k}"]',v)
+    check('removing the * clears the highlight and the count',await pg.locator('#view input.todo').count()==0 and await pg.locator('.todo-count').count()==0 and await pg.locator('.todo-note').count()==0)
+    await pg.fill('[data-k="warmups.dead.sets.0.pct"]','40')
+    await pg.click('nav button:has-text("Meet")'); await pg.fill('[data-k=name][data-scope=meet]','Example Meet*')
+    check('works in meet settings too',('todo' in (await pg.locator('[data-k=name][data-scope=meet]').get_attribute('class'))))
+    await pg.fill('[data-k=name][data-scope=meet]','Example Meet'); await pg.click('nav button:has-text("Lifters")')
+
+    # ----- sections can be marked as checked -----
+    sec=lambda k: f'.card[data-section="{k}"]'
+    await pg.click(f'{sec("attempts")} [data-act=toggleChecked]')
+    check('checking a section folds it and turns it green',await pg.locator(f'{sec("attempts")}.is-checked.is-collapsed').count()==1 and await pg.locator(f'{sec("attempts")} input').count()==0)
+    check('roster shows progress',await pg.locator('.ros.on .check-count:has-text("1/7 checked")').count()==1)
+    await pg.click(f'{sec("attempts")} [data-act=togglePeek]')
+    check('"Show" opens it without un-checking',await pg.locator(f'{sec("attempts")} input').count()>0 and await E(pg,"currentLifter().checked.attempts")==True)
+    await pg.click(f'{sec("attempts")} [data-act=togglePeek]')
+    check('"Hide" folds it again',await pg.locator(f'{sec("attempts")} input').count()==0)
+    await pg.fill('[data-k="rack.squat"]','*')
+    check('a section with * fields shows "to fill in" instead of the check button',await pg.locator(f'{sec("dayof")} .todo-count:has-text("1 to fill in")').count()==1 and await pg.locator(f'{sec("dayof")} [data-act=toggleChecked]').count()==0)
+    await E(pg,"()=>{currentLifter().checked.dayof=true;savePlan();render()}")
+    check('a stored check is ignored while * fields remain (nothing hidden)',await pg.locator(f'{sec("dayof")}.is-checked').count()==0 and await pg.locator(f'{sec("dayof")} input.todo').count()==1)
+    await pg.fill('[data-k="rack.squat"]','12')
+    check('once filled in, the check applies',await pg.locator(f'{sec("dayof")}.is-checked.is-collapsed').count()==1)
+    for k in ['squat','bench','dead']: await pg.click(f'{sec(k)} [data-act=toggleChecked]')
+    await pg.click(f'{sec("squat")} [data-act=togglePeek]')
+    await pg.click('[data-act=askConfirm][data-key^="lifts:"][data-key$=":squat"]'); await pg.click('.confirm [data-act=copyWarmupToOtherLifts]')
+    check('copying warm-ups un-checks the lifts that changed',await E(pg,"[currentLifter().checked.squat,currentLifter().checked.bench,currentLifter().checked.dead].join()")=='true,false,false')
+    await pg.click('[data-act=resetWarmups][data-l=squat]')
+    check('reset un-checks that lift',await E(pg,"currentLifter().checked.squat")==False)
+    await pg.reload(); await pg.wait_for_timeout(400)
+    check('checks are saved; "Show" is not',await E(pg,"[currentLifter().checked.attempts,currentLifter().checked.dayof].join()")=='true,true' and await pg.locator(f'{sec("attempts")}.is-collapsed').count()==1)
+    await pg.click('nav button:has-text("Meet")')
+    await pg.click(f'{sec("settings")} [data-act=toggleChecked]'); await pg.click(f'{sec("session")} [data-act=toggleChecked]')
+    check('meet settings and sessions can be checked',await E(pg,"state.meet.checked.settings===true&&state.sessions[0].checked.session===true") and await pg.locator('.card.is-collapsed').count()==2)
+    await pg.click(f'{sec("settings")} [data-act=toggleChecked]'); await pg.click(f'{sec("session")} [data-act=toggleChecked]')
+    await pg.click('nav button:has-text("Lifters")')
+    await E(pg,"()=>{currentLifter().checked={};savePlan();render()}")
+    check('un-checking shows everything again',await pg.locator('.card.is-collapsed').count()==0)
+
     # ================= 4. results & projection =================
     for sel in ['[data-act=markResult][data-l=squat][data-n="0"][data-v=good]','[data-act=markResult][data-l=squat][data-n="1"][data-v=miss]','[data-act=markResult][data-l=squat][data-n="2"][data-v=good]']: await pg.click(sel)
     check('good on a range attempt w/o weight warns',await pg.locator('text=enter weight taken').count()==1)
@@ -236,6 +286,14 @@ async def main():
     check('lifter time re-anchored (11 slots ahead x 1.5 min)',abs(r['l1att2']-16.5)<1e-6,r)
     txt=await pg.locator('.live').first.inner_text()
     check('live card shows attempts-until',('in 11 attempts' in txt),txt[:300])
+    # fast taps (5 s apart) are ignored, and the card explains why
+    await E(pg,"""()=>{const s=state.sessions[0];const t0=nowMinutes();s.live.squat.taps=[0,1,2,3,4].map(i=>({f:0,r:0,p:i,at:t0+i*5/60,d:todayStr()}));savePlan();render()}""")
+    check('fast taps (5 s) are ignored normally, and the card says why',await E(pg,"sessionSchedule(state.sessions[0]).squat.measured")is None
+          and await pg.locator('.live:has-text("your taps are 5 s apart")').count()==1)
+    await pg.uncheck('.live [data-k=useMeasured]')
+    check('card says when "Use measured pace" is off',('measured pace" is off' in await pg.locator('.live').first.inner_text()))
+    await pg.check('.live [data-k=useMeasured]')
+    await E(pg,"""()=>{const s=state.sessions[0];const t0=nowMinutes();s.live.squat.taps=[0,1,2,3,4,5].map(i=>({f:0,r:0,p:i,at:t0+i*1.5,d:todayStr()}));savePlan();render()}""")
     await pg.click('[data-act=liveUndo]'); check('undo removes last tap',await E(pg,"state.sessions[0].live.squat.taps.length")==5)
     await pg.click('.live details summary'); await E(pg,"render()")
     check('jump-to-spot section stays open across re-renders',await E(pg,"document.querySelector('details[data-keep]').open"))
@@ -361,6 +419,7 @@ async def main():
     check('old free-text class "83kg" kept as 83',r['cls']=='83')
     check('new fields filled in (results, live)',r['res']==3 and r['live']==['squat','bench','dead'])
     check('old plan gets collars=off',await E(pg,"state.meet.collars")==False)
+    check('old plan starts with nothing checked',await E(pg,"JSON.stringify([state.lifters[0].checked,state.sessions[0].checked,state.meet.checked])")=='[{},{},{}]')
     check('old plan gets 10 min stretching and keeps its custom sets',await E(pg,"[state.lifters[0].warmups.squat.stretchMin,state.lifters[0].warmups.squat.sets.length].join()")=='10,2')
     check('old plan gets empty rack heights',await E(pg,"JSON.stringify(state.lifters[0].rack)")=='{"squat":"","bench":"","benchSafety":""}')
     check('unknown fields preserved (forward compatible)',r['keep']=={'keep':'me'} and r['top']==[1,2,3],r)

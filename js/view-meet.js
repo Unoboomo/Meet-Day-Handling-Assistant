@@ -12,7 +12,9 @@ function viewMeet() {
 
 function meetSettingsCard() {
   const m = state.meet;
-  return `<div class="card"><h2>Meet</h2><div class="grid">
+  const body = `
+  <p class="hint" style="margin-top:-4px">Tip: put a <b>*</b> in any box you still need to fill in (e.g. <code>200*</code> or just <code>*</code>). It stays highlighted until you remove the *.</p>
+  <div class="grid">
     <label>Meet name ${field('meet', 'name', m.name, { mode: 'text' })}</label>
     <label>Date ${field('meet', 'date', m.date, { type: 'date' })}</label>
     <label>Units ${dropdown('meet', 'unit', m.unit, [['kg', 'kg'], ['lb', 'lb']])}</label>
@@ -22,7 +24,8 @@ function meetSettingsCard() {
     <label>Flag overlaps closer than (min) ${field('meet', 'conflictMin', m.conflictMin)}</label>
     <div style="padding-top:18px">${collarsCheckbox()}</div>
   </div>
-  <p class="hint" style="margin-bottom:0">Each flight is modeled as lifters × 3 rounds × seconds per attempt. On the day, use live tracking on the Timeline tab, or set "Running behind" / an actual start time below, and everything recalculates.</p></div>`;
+  <p class="hint" style="margin-bottom:0">Each flight is modeled as lifters × 3 rounds × seconds per attempt. On the day, use live tracking on the Timeline tab, or set "Running behind" / an actual start time below, and everything recalculates.</p>`;
+  return checkableCard({ scope: 'meet', key: 'settings', title: 'Meet', body, todos: countTodos({ ...m, checked: null }) });
 }
 
 /* ---------- USAPL qualifying totals ---------- */
@@ -77,10 +80,7 @@ function qualifyingTables(d) {
 function sessionCard(s) {
   const scope = 's:' + s.id;
   const mine = state.lifters.filter(l => l.sessionId === s.id).length;
-  return `<div class="card">
-    <div class="card-h"><h2>${esc(s.name)}</h2><span class="hint">${mine} lifter${mine === 1 ? '' : 's'} of yours</span>
-      <div class="actions">${state.sessions.length > 1 ? button('Delete session', 'deleteSession', { sid: s.id }, 'btn sm danger') : ''}</div></div>
-    <div class="grid">
+  const body = `<div class="grid">
       <label>Session name ${field(scope, 'name', s.name, { mode: 'text' })}</label>
       <label>Squat start (scheduled) ${field(scope, 'start', s.start, { type: 'time' })}</label>
       <label>Running behind (min) ${field(scope, 'delay', s.delay)}</label>
@@ -92,7 +92,13 @@ function sessionCard(s) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px">
       <div>${flightsTable(s)}</div>
       <div>${scheduleTable(s)}</div>
-    </div></div>`;
+    </div>`;
+  return checkableCard({
+    scope, key: 'session', body,
+    title: `${esc(s.name)} <span class="hint">${mine} lifter${mine === 1 ? '' : 's'} of yours</span>`,
+    todos: countTodos({ ...s, live: null, checked: null }),
+    actions: state.sessions.length > 1 ? button('Delete session', 'deleteSession', { sid: s.id }, 'btn sm danger') : '',
+  });
 }
 
 function flightsTable(s) {

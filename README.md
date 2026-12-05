@@ -80,6 +80,6 @@ python -m playwright install chromium
 python tests/run_tests.py
 ```
 
-The suite runs the real app in a headless browser (136 checks): the maths, every feature,
+The suite runs the real app in a headless browser (159 checks): the maths, every feature,
 upgrading old and damaged saved plans, offline mode and app updates. It uses
 `tests/mock-usapl-sheet.csv` instead of the live USAPL sheet. Run it after any change.

@@ -34,7 +34,62 @@ function field(scope, path, value, options = {}) {
     ? `inputmode="${options.mode || 'decimal'}" autocapitalize="${options.caps ? 'words' : 'off'}" autocorrect="off" spellcheck="false"`
     : '';
   return `<input type="${type}" ${textAttrs} data-scope="${scope}" data-k="${path}" value="${esc(value)}"
-    placeholder="${esc(options.placeholder || '')}" ${options.invalid ? 'class="invalid"' : ''} autocomplete="off">`;
+    placeholder="${esc(options.placeholder || '')}" class="${[options.invalid ? 'invalid' : '', hasTodo(value) ? 'todo' : ''].join(' ').trim()}"
+    ${hasTodo(value) ? 'title="Marked with * : still to fill in"' : ''} autocomplete="off">`;
+}
+
+/* ---------- Sections you can mark as checked ----------
+   A checked section turns green and folds down to its title ("Show" peeks without un-checking).
+   A section with "*" fields can't be checked until they're filled in.
+   Marks are saved: lifter.checked[key], session.checked.session, meet.checked.settings. */
+
+/** Sections opened with "Show" while checked. Not saved: everything folds again on reload. */
+const peeking = new Set();
+
+/** Lifter sections that can be checked, in page order (used for the roster's "5/7 checked"). */
+const LIFTER_SECTIONS = ['info', 'dayof', 'attempts', 'totals', 'squat', 'bench', 'dead'];
+
+function checkedStore(scope) {
+  if (scope === 'lifter') return currentLifter()?.checked;
+  if (scope === 'meet') return state.meet.checked;
+  return scopeObject(scope)?.checked;
+}
+
+function peekKey(scope, key) {
+  return scope === 'lifter' ? `${state.ui.sel}:${key}` : `${scope}:${key}`;
+}
+
+/** { done, collapsed } for a section, given how many "*" fields it has. */
+function sectionState(scope, key, todos) {
+  const done = checkedStore(scope)?.[key] === true && !todos;
+  return { done, collapsed: done && !peeking.has(peekKey(scope, key)) };
+}
+
+/** The "Mark as checked" / "✓ Checked" / "Show" buttons, or the "✱ 2 to fill in" note. */
+function checkControls(scope, key, todos, st) {
+  if (todos) return `<span class="todo-count">✱ ${todos} to fill in</span>`;
+  const data = `data-s="${esc(scope)}" data-key="${esc(key)}"`;
+  const peek = st.done ? `<button class="btn sm" data-act="togglePeek" ${data}>${st.collapsed ? 'Show' : 'Hide'}</button>` : '';
+  return peek + `<button class="btn sm check-btn ${st.done ? 'on' : ''}" data-act="toggleChecked" ${data}>${st.done ? '✓ Checked' : 'Mark as checked'}</button>`;
+}
+
+/**
+ * A card with a header that can be marked as checked.
+ * options: { scope, key, title (HTML), todos, actions (HTML), cls, heading: 'h2'|'h3', body (HTML) }
+ */
+function checkableCard({ scope, key, title, todos = 0, actions = '', cls = '', heading = 'h2', body }) {
+  const st = sectionState(scope, key, todos);
+  return `<div class="card ${cls} ${st.done ? 'is-checked' : ''} ${st.collapsed ? 'is-collapsed' : ''}" data-section="${esc(key)}">
+    <div class="card-h"><${heading}>${st.done ? '<span class="tick">✓</span> ' : ''}${title}</${heading}>
+      <div class="actions">${st.collapsed ? '' : actions}${checkControls(scope, key, todos, st)}</div></div>
+    ${st.collapsed ? '' : body}</div>`;
+}
+
+/** How many fields in a lifter (or any object) are marked with "*" (still to fill in). */
+function countTodos(obj) {
+  if (typeof obj === 'string') return hasTodo(obj) ? 1 : 0;
+  if (!obj || typeof obj !== 'object') return 0;
+  return Object.values(obj).reduce((n, v) => n + countTodos(v), 0);
 }
 
 /** Fields you type into (these keep focus while you type; dropdowns, checkboxes and date/time pickers don't). */
