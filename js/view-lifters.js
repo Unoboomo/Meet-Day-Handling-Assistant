@@ -42,7 +42,7 @@ function lifterInfoCard(l, times) {
       ${button('Duplicate', 'duplicateLifter', {}, 'btn sm')}${button('Delete', 'deleteLifter', {}, 'btn sm danger')}</div></div>
     ${times ? '' : `<div class="warnbox">Times can't be calculated yet. Check that this lifter's flight exists in the session and that the session has a start time (Meet &amp; Flights tab).</div>`}
     <div class="grid">
-      <label>Name ${field('lifter', 'name', l.name, { mode: 'text' })}</label>
+      <label>Name ${field('lifter', 'name', l.name, { mode: 'text', caps: true })}</label>
       <label>Sex ${dropdown('lifter', 'sex', l.sex, [['', '— choose —'], ['F', 'Female'], ['M', 'Male']])}</label>
       <label>Weight class ${dropdown('lifter', 'cls', l.cls, weightClassChoices(l))}</label>
       <label>Division ${dropdown('lifter', 'division', l.division, divisionChoices(l))}</label>
@@ -120,8 +120,8 @@ function attemptCell(l, L, n, times) {
   const resultButton = (value, symbol, title) =>
     `<button class="rb ${value} ${result.res === value ? 'on' : ''}" title="${title}" data-act="markResult" data-l="${L}" data-n="${n}" data-v="${value}">${symbol}</button>`;
 
-  return `<td class="${result.res ? 'res-' + result.res : ''}">
-    ${field('lifter', `attempts.${L}.${n}`, l.attempts[L][n], { placeholder: n === 0 ? 'opener' : '', invalid: unreadable })}
+  return `<td class="${result.res ? 'res-' + result.res : ''}" data-label="${ORDINAL[n]}">
+    ${field('lifter', `attempts.${L}.${n}`, l.attempts[L][n], { mode: 'text', placeholder: n === 0 ? 'opener' : 'e.g. 200-205', invalid: unreadable })}
     <div class="resrow">
       ${field('lifter', `results.${L}.${n}.w`, result.w, { placeholder: planned ? 'taken: ' + formatWeight(planned.lo) : 'taken' })}
       ${resultButton('good', '✓', 'Good lift')}${resultButton('miss', '✗', 'No lift')}

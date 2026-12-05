@@ -306,9 +306,12 @@ function onFieldFocus(e) {
   valueOnFocus = obj ? el.dataset.k.split('.').reduce((o, k) => o?.[k], obj) : null;
 }
 
-function onFieldInput(e) {
+/** Typing fires 'input' on every key; dropdowns/checkboxes/pickers are handled once, on 'change'. */
+function onFieldEvent(e) {
   const el = e.target;
+  if (el.id === 'importFile') { if (e.type === 'change') onFileChosen(e); return; }
   if (!el.dataset?.k) return;
+  if ((e.type === 'input') !== isTypingField(el)) return;
   const obj = scopeObject(el.dataset.scope);
   if (!obj) return;
   const value = el.type === 'checkbox' ? el.checked : el.value;
@@ -329,7 +332,6 @@ function onClick(e) {
 }
 
 function onFileChosen(e) {
-  if (e.target.id !== 'importFile') return;
   const file = e.target.files[0];
   e.target.value = '';
   if (file) importPlanFile(file);
@@ -338,7 +340,7 @@ function onFileChosen(e) {
 function attachEventHandlers() {
   const view = document.getElementById('view');
   view.addEventListener('focusin', onFieldFocus);
-  view.addEventListener('input', onFieldInput);
-  view.addEventListener('change', onFileChosen);
+  view.addEventListener('input', onFieldEvent);
+  view.addEventListener('change', onFieldEvent);
   document.addEventListener('click', onClick);
 }

@@ -18,14 +18,25 @@ let pageNotice = '';
 /* ---------- Field builders (return HTML strings) ---------- */
 
 /**
- * Text-like input. options: { type, mode (inputmode), placeholder, invalid }
+ * Text-like input. options: { type, mode, placeholder, invalid, caps }
+ *   mode = the phone keyboard to show: 'decimal' (numbers only, the default), 'numeric',
+ *          or 'text' (full keyboard: needed for names, "bar", and ranges like 200-205,
+ *          since the iPhone number pad has no dash).
+ *   caps = true to capitalise words (names); everything else has autocorrect off.
  * Number fields use type=text + inputmode so the cursor position can be restored.
  */
 function field(scope, path, value, options = {}) {
   const type = options.type || 'text';
-  const mode = type === 'text' ? `inputmode="${options.mode || 'decimal'}"` : '';
-  return `<input type="${type}" ${mode} data-scope="${scope}" data-k="${path}" value="${esc(value)}"
+  const textAttrs = type === 'text'
+    ? `inputmode="${options.mode || 'decimal'}" autocapitalize="${options.caps ? 'words' : 'off'}" autocorrect="off" spellcheck="false"`
+    : '';
+  return `<input type="${type}" ${textAttrs} data-scope="${scope}" data-k="${path}" value="${esc(value)}"
     placeholder="${esc(options.placeholder || '')}" ${options.invalid ? 'class="invalid"' : ''} autocomplete="off">`;
+}
+
+/** Fields you type into (these keep focus while you type; dropdowns, checkboxes and date/time pickers don't). */
+function isTypingField(el) {
+  return el?.tagName === 'TEXTAREA' || (el?.tagName === 'INPUT' && el.type === 'text');
 }
 
 /** Dropdown. choices: [[value, label], …] */
@@ -99,7 +110,7 @@ function restoreFocus({ key, scope, selection, open }) {
   document.querySelectorAll('details[data-keep]').forEach(d => { if (open.has(d.dataset.keep)) d.open = true; });
   if (!key) return;
   const el = document.querySelector(`[data-k="${CSS.escape(key)}"][data-scope="${CSS.escape(scope)}"]`);
-  if (!el) return;
+  if (!el || !isTypingField(el)) return;
   el.focus();
   if (selection && selection[0] != null) {
     try { el.setSelectionRange(selection[0], selection[1]); } catch (e) { /* e.g. date inputs */ }

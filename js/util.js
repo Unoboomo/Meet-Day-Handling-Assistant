@@ -39,13 +39,14 @@ function formatWeight(w) {
 }
 
 /**
- * Read an attempt as typed: "200", "200-205", "205–200", "200 to 205 kg", "147,5".
+ * Read an attempt as typed: "200", "200-205", "205–200", "200 205", "200 to 205 kg", "147,5".
  * Returns { lo, hi } (equal for a single number) or null if it can't be read.
  */
 function parseAttempt(text) {
   const s = String(text ?? '').trim().replace(/\s*(kgs?|lbs?)\.?$/i, '');
   if (!s) return null;
-  const range = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:-|–|—|\/|to)\s*(\d+(?:[.,]\d+)?)$/i);
+  // separators: - – — / "to", or just a space ("200 205")
+  const range = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:-|–|—|\/|to|\s)\s*(\d+(?:[.,]\d+)?)$/i);
   if (range) {
     const a = toNumber(range[1]), b = toNumber(range[2]);
     return { lo: Math.min(a, b), hi: Math.max(a, b) };

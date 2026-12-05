@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (95 checks).
+Meet Day Handler: automated test suite (103 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -47,6 +47,11 @@ async def main():
     b=await p.chromium.launch()
     async def newctx(**kw):
         ctx=await b.new_context(viewport={'width':1300,'height':900},accept_downloads=True,**kw)
+        async def qt(route): await route.fulfill(status=200,body=MOCK,headers={'content-type':'text/csv','access-control-allow-origin':'*'})
+        await ctx.route('https://docs.google.com/**',qt)
+        return ctx
+    async def newctx_mobile():
+        ctx=await b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2,accept_downloads=True)
         async def qt(route): await route.fulfill(status=200,body=MOCK,headers={'content-type':'text/csv','access-control-allow-origin':'*'})
         await ctx.route('https://docs.google.com/**',qt)
         return ctx
@@ -193,6 +198,25 @@ async def main():
         await pg.click(f'nav button:has-text("{t}")'); await pg.screenshot(path=f'{WORK}/mobile_{t}.png',full_page=False)
     await pg.set_viewport_size({'width':1300,'height':900})
     check('no JS errors so far',not errs,errs)
+
+    # ================= 6b. phones: keyboard, zoom, dropdowns =================
+    mctx=await newctx_mobile(); merrs=[]; mp=await page(mctx,merrs)
+    await mp.goto(URL); await mp.wait_for_timeout(300)
+    await mp.click('nav button:has-text("Save / Load")'); await mp.click('[data-act=loadExample]'); await mp.click('nav button:has-text("Lifters")')
+    att=mp.locator('[data-k="attempts.squat.2"]')
+    check('attempt boxes open the full keyboard (has a dash)',await att.get_attribute('inputmode')=='text')
+    check('"taken" boxes keep the number pad',await mp.locator('[data-k="results.squat.0.w"]').get_attribute('inputmode')=='decimal')
+    await att.click(); await att.fill(''); await mp.keyboard.type('230-237.5')
+    check('typing a range with a dash works on a phone',await E(mp,"currentLifter().attempts.squat[2]")=='230-237.5')
+    check('space also works as a range separator',await E(mp,"JSON.stringify(parseAttempt('200 205'))")=='{"lo":200,"hi":205}')
+    sizes=await E(mp,"[...document.querySelectorAll('#view input[type=text], #view select')].map(e=>parseFloat(getComputedStyle(e).fontSize))")
+    check('phone fields are 16px+ (stops iPhone zooming in on tap)',min(sizes)>=16,min(sizes))
+    await mp.select_option('[data-k=division]',index=1)
+    check('picking from a dropdown saves it and does not re-focus the dropdown',await E(mp,"currentLifter().division")!='Open' and await E(mp,"document.activeElement.tagName")!='SELECT')
+    await mp.click('[data-k=roster]')
+    check('checkbox works on a phone',await E(mp,"currentLifter().roster")==False)
+    check('no JS errors on phone',not merrs,merrs)
+    await mctx.close()
 
     # ================= 7. export / import round trip =================
     await pg.click('nav button:has-text("Save / Load")')
