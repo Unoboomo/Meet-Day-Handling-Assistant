@@ -15,6 +15,9 @@ const TABS = [['lifters', 'Lifters'], ['meet', 'Meet & Flights'], ['timeline', '
 /** Message shown once at the top (e.g. "this plan was made by a newer version"). */
 let pageNotice = '';
 
+/** Key of the on-page "Are you sure?" bar currently showing (null = none). See confirmButton(). */
+let pendingConfirm = null;
+
 /* ---------- Field builders (return HTML strings) ---------- */
 
 /**
@@ -49,6 +52,17 @@ function dropdown(scope, path, value, choices) {
 /** Checkbox with its label. */
 function checkbox(scope, path, checked, label) {
   return `<label class="inline"><input type="checkbox" data-scope="${scope}" data-k="${path}" ${checked ? 'checked' : ''}> ${label}</label>`;
+}
+
+/**
+ * A button that asks "Are you sure?" on the page before running ACTIONS[action].
+ * First tap shows the question with "Yes" / "Cancel"; only "Yes" runs the action.
+ * key must be unique on the page (it says which question is open).
+ */
+function confirmButton(key, label, question, yesLabel, action, data = {}, cls = 'btn sm') {
+  if (pendingConfirm !== key) return button(label, 'askConfirm', { key }, cls);
+  return `<div class="confirm" role="alertdialog"><span>${question}</span>
+    ${button(yesLabel, action, data, 'btn sm pri')}${button('Cancel', 'cancelConfirm', {}, 'btn sm')}</div>`;
 }
 
 /** A button wired to ACTIONS[action]; extra data-* attributes from `data`. */

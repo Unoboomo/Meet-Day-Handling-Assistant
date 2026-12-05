@@ -11,6 +11,8 @@ const ACTIONS = {
   /* ----- navigation ----- */
   tab(b) { state.ui.tab = b.dataset.tab; window.scrollTo(0, 0); },
   dismissNotice() { pageNotice = ''; },
+  askConfirm(b) { pendingConfirm = b.dataset.key; },
+  cancelConfirm() { pendingConfirm = null; },
 
   /* ----- lifters ----- */
   selectLifter(b) { state.ui.sel = b.dataset.id; },
@@ -49,13 +51,21 @@ const ACTIONS = {
     const L = b.dataset.l;
     currentLifter().warmups[L] = { base: L, custom: '', basis: 'low', sets: defaultWarmupSets(L) };
   },
+  /** Copy this lifter's warm-up for one lift to the same lift of every other lifter (asked first, on the page). */
   applyWarmupsToAll(b) {
     const L = b.dataset.l, source = currentLifter();
-    if (!confirm(`Copy ${source.name}'s ${LIFT_NAME[L]} warm-up sets to all ${state.lifters.length} lifters?`)) return false;
     for (const l of state.lifters) {
       if (l === source) continue;
       const base = source.warmups[L].base === 'custom' ? L : source.warmups[L].base;   // custom weights are personal
       l.warmups[L] = { ...clone(source.warmups[L]), base, custom: '' };
+    }
+  },
+  /** Copy this lifter's warm-up for one lift to their other two lifts (each based on its own opener). */
+  copyWarmupToOtherLifts(b) {
+    const from = b.dataset.l, lifter = currentLifter();
+    for (const L of LIFTS) {
+      if (L === from) continue;
+      lifter.warmups[L] = { ...clone(lifter.warmups[from]), base: L, custom: '', basis: lifter.warmups[from].basis };
     }
   },
 
@@ -326,6 +336,8 @@ function onFieldEvent(e) {
 function onClick(e) {
   const b = e.target.closest('[data-act]');
   if (!b || !ACTIONS[b.dataset.act]) return;
+  // Any other button closes an open "Are you sure?" question (the Yes button closes it after running).
+  if (b.dataset.act !== 'askConfirm') pendingConfirm = null;
   if (ACTIONS[b.dataset.act](b) === false) return;
   savePlan();
   render();

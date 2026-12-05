@@ -128,6 +128,10 @@ tr.live-row { background: #fefce8; }
 .qt-box .big { font-size: 22px; font-weight: 800; }
 
 .wu { border-top: 4px solid var(--c); }
+/* On-page "Are you sure?" bar (confirmButton in ui.js) */
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; background: #fef3c7; color: #78350f;
+           border: 1px solid #f59e0b; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.confirm span { flex: 1 1 220px; }
 .wu h3 { color: var(--c); }
 .wut input { width: 72px; }
 .wut td.cw { font-weight: 700; white-space: nowrap; }

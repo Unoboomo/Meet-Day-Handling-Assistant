@@ -211,8 +211,7 @@ function warmupCard(l, L, times) {
     <td>${opener ? platesPerSide(opener.lo) : ''}</td><td>${formatTime(calc.opener)}</td><td></td><td></td></tr>`;
 
   return `<div class="card wu lift-${L}">
-    <div class="card-h"><h3>${LIFT_NAME[L]} warm-ups</h3><div class="actions">
-      ${button('Apply to all lifters', 'applyWarmupsToAll', { l: L }, 'btn sm')}
+    <div class="card-h"><h3>${LIFT_NAME[L]} warm-ups</h3><div class="actions">${warmupCopyButtons(l, L)}
       ${button('Reset to default', 'resetWarmups', { l: L }, 'btn sm')}</div></div>
     <div class="row">
       <label>Percentages based on ${dropdown('lifter', `warmups.${L}.base`, plan.base,
@@ -231,6 +230,19 @@ function warmupCard(l, L, times) {
       ${button('+ Add set', 'addWarmupSet', { l: L }, 'btn sm')}
       <span class="hint">“or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit}; plates assume a ${formatWeight(barWeight())} ${unit} bar, no collars.</span>
     </div></div>`;
+}
+
+/** "Copy to this lifter's other lifts" and "Apply to all lifters", each with an on-page confirmation. */
+function warmupCopyButtons(l, L) {
+  const others = LIFTS.filter(x => x !== L).map(x => LIFT_NAME[x].toLowerCase()).join(' and ');
+  const otherLifters = state.lifters.length - 1;
+  const toLifts = confirmButton(`lifts:${l.id}:${L}`, 'Copy to other lifts',
+    `Replace ${esc(l.name)}'s ${others} warm-ups with these sets? Percentages will use each lift's own opener; fixed weights are copied as they are.`,
+    'Yes, copy', 'copyWarmupToOtherLifts', { l: L });
+  const toLifters = otherLifters < 1 ? '' : confirmButton(`lifters:${l.id}:${L}`, 'Apply to all lifters',
+    `Replace the ${LIFT_NAME[L].toLowerCase()} warm-ups of the other ${otherLifters} lifter${otherLifters === 1 ? '' : 's'} with ${esc(l.name)}'s? This overwrites their sets.`,
+    `Yes, replace ${otherLifters === 1 ? 'it' : 'all ' + otherLifters}`, 'applyWarmupsToAll', { l: L });
+  return toLifts + toLifters;
 }
 
 function warmupRow(l, L, i, set) {

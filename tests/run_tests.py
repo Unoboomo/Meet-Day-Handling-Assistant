@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (103 checks).
+Meet Day Handler: automated test suite (110 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -133,8 +133,29 @@ async def main():
     await E(pg,"()=>{currentLifter().attempts.squat[0]='200-210';currentLifter().warmups.squat.basis='high';savePlan();render()}")
     check('range opener: high end basis',await E(pg,"warmupBase(currentLifter(),'squat')")==210)
     await E(pg,"()=>{currentLifter().attempts.squat[0]='210';currentLifter().warmups.squat.basis='low';savePlan();render()}")
-    await pg.click('[data-act=applyWarmupsToAll][data-l=squat]')
-    check('apply warm-ups to all lifters',await E(pg,"JSON.stringify(state.lifters[1].warmups.squat.sets)===JSON.stringify(state.lifters[0].warmups.squat.sets)"))
+    same="JSON.stringify(state.lifters[1].warmups.squat.sets)===JSON.stringify(state.lifters[0].warmups.squat.sets)"
+    await E(pg,"()=>{state.lifters[0].warmups.squat.sets[0].rest='9';savePlan();render()}")   # make lifter 1's sets differ
+    await pg.click('[data-act=askConfirm][data-key^="lifters:"][data-key$=":squat"]')
+    check('"Apply to all lifters" asks first and changes nothing yet',not await E(pg,same) and await pg.locator('.confirm').count()==1)
+    await pg.click('.confirm [data-act=cancelConfirm]')
+    check('Cancel closes the question and changes nothing',not await E(pg,same) and await pg.locator('.confirm').count()==0)
+    await pg.click('[data-act=askConfirm][data-key^="lifters:"][data-key$=":squat"]')
+    await pg.click('[data-act=addWarmupSet][data-l=bench]')
+    check('tapping any other button closes the question',await pg.locator('.confirm').count()==0 and not await E(pg,same))
+    await pg.click('[data-act=removeWarmupSet][data-l=bench][data-i="7"]')
+    await pg.click('[data-act=askConfirm][data-key^="lifters:"][data-key$=":squat"]')
+    await pg.click('.confirm [data-act=applyWarmupsToAll]')
+    check('"Yes" applies warm-ups to all lifters',await E(pg,same) and await pg.locator('.confirm').count()==0)
+    # copy one lift's warm-up to the lifter's other lifts
+    await E(pg,"()=>{const w=currentLifter().warmups.squat;w.sets=[{pct:'',fixed:'bar',reps:'8',rest:'2'},{pct:'50',fixed:'',reps:'4',rest:'3'},{pct:'90',fixed:'',reps:'1',rest:'7'}];savePlan();render()}")
+    await pg.click('[data-act=askConfirm][data-key^="lifts:"][data-key$=":squat"]')
+    check('"Copy to other lifts" asks first',await pg.locator('.confirm').count()==1 and await E(pg,"currentLifter().warmups.bench.sets.length")!=3)
+    await pg.click('.confirm [data-act=copyWarmupToOtherLifts]')
+    r=await E(pg,"""()=>{const l=currentLifter();return {bench:l.warmups.bench.sets.map(s=>[s.pct,s.fixed,s.reps,s.rest]),dead:l.warmups.dead.sets.length,
+       base:[l.warmups.bench.base,l.warmups.dead.base],w:computeWarmups(l,'bench').sets.map(s=>s.weight),other:state.lifters[1].warmups.bench.sets.length}}""")
+    check('copy to other lifts: same sets on bench and deadlift',r['bench']==[['','bar','8','2'],['50','','4','3'],['90','','1','7']] and r['dead']==3,r)
+    check('copy to other lifts: each lift uses its own opener',r['base']==['bench','dead'] and r['w']==[20,67.5,122.5],r)
+    check('copy to other lifts: other lifters untouched',r['other']!=3)
 
     # ================= 4. results & projection =================
     for sel in ['[data-act=markResult][data-l=squat][data-n="0"][data-v=good]','[data-act=markResult][data-l=squat][data-n="1"][data-v=miss]','[data-act=markResult][data-l=squat][data-n="2"][data-v=good]']: await pg.click(sel)
