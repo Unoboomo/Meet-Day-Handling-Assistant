@@ -21,6 +21,7 @@ function meetSettingsCard() {
     <label>Round warm-ups to ${field('meet', 'roundTo', m.roundTo)}</label>
     <label>Bar weight ${field('meet', 'bar', m.bar)}</label>
     <label>Avg seconds per attempt ${field('meet', 'secPerAttempt', m.secPerAttempt, { mode: 'numeric' })}</label>
+    <label title="Loading, walk-out, the reps and re-racking. Added to each warm-up set's rest.">Time per warm-up set (min) ${field('meet', 'setMinutes', m.setMinutes)}</label>
     <label>Flag overlaps closer than (min) ${field('meet', 'conflictMin', m.conflictMin)}</label>
     <div style="padding-top:18px">${collarsCheckbox()}</div>
   </div>

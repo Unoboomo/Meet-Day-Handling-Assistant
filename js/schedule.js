@@ -192,10 +192,19 @@ function warmupSetWeight(set, base) {
   return null;
 }
 
+/** Minutes to do one warm-up set: load, walk out, lift, re-rack (Meet setting, default 1). */
+function setMinutes() {
+  const m = toNumber(state.meet.setMinutes);
+  return m == null ? 1 : Math.max(0, m);
+}
+
 /**
- * Warm-up sets with weights and clock times, counted backwards from the opener:
- * each set's "rest" is the time from that set to the next (the last one: to the opener).
- * Also returns `stretch` (start time of the stretching block before the first set) or null.
+ * Warm-up sets with weights and clock times, counted backwards from the opener.
+ * Each set takes setMinutes(); its "rest" is the rest AFTER it: from finishing it to
+ * starting the next set (on the last set: from finishing it to the opener).
+ *   opener ← rest(last) ← set time ← rest(prev) ← set time … ← first set starts
+ * Times are when each set STARTS. Also returns `stretch` (start of the stretching
+ * block, which ends when the first set starts) or null.
  */
 function computeWarmups(lifter, lift, times = attemptTimes(lifter)) {
   const base = warmupBase(lifter, lift);
@@ -212,9 +221,10 @@ function computeWarmups(lifter, lift, times = attemptTimes(lifter)) {
   });
 
   if (opener != null) {
+    const doSet = setMinutes();
     let t = opener;
     for (let i = sets.length - 1; i >= 0; i--) {
-      t -= sets[i].rest;
+      t -= sets[i].rest + doSet;           // back past this set's rest, then the set itself
       sets[i].time = t;
       sets[i].minutesBefore = opener - t;
       sets[i].attemptsBefore = Math.round((opener - t) / pace);

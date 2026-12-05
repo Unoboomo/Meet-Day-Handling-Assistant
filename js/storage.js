@@ -30,6 +30,9 @@ const MIGRATIONS = {
   // 1 → 2: added sex/class/division/equipment/roster, attempt results and
   // live tracking. All are new fields with defaults, so nothing to convert.
   1: plan => plan,
+  // (Dec 2026, no version change) warm-up "rest" now means rest BETWEEN sets, and the time to do
+  // each set comes from meet.setMinutes (default 1). Values were deliberately left as typed,
+  // because they were entered as rest.
   // Example of a future step:
   // 2: plan => { plan.lifters.forEach(l => { l.newName = l.oldName; delete l.oldName; }); return plan; },
 };
@@ -97,7 +100,7 @@ function newLifter(session = state?.sessions?.[0]) {
 function defaultState() {
   return {
     version: SCHEMA,
-    meet: { name: '', date: '', unit: 'kg', roundTo: '2.5', bar: '20', collars: false, secPerAttempt: '60', conflictMin: '2', checked: {} },
+    meet: { name: '', date: '', unit: 'kg', roundTo: '2.5', bar: '20', collars: false, secPerAttempt: '60', setMinutes: '1', conflictMin: '2', checked: {} },
     sessions: [newSession()],
     lifters: [],
     qt: {},   // cached USAPL qualifying totals

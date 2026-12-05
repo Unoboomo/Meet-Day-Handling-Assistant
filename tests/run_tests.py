@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (172 checks).
+Meet Day Handler: automated test suite (175 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -92,7 +92,12 @@ async def main():
        qc1:effectiveQualifying(l1,'col'),qn1:effectiveQualifying(l1,'nat'),qc2:effectiveQualifying(l2,'col'),qn2:effectiveQualifying(l2,'nat'),T:plannedTotals(l1)}}""")
     check('flight timing (12 lifters x 3 x 60s)',r['sqA']==['9:00 AM','9:36 AM'] and r['sqB']=='9:39 AM' and r['bpA']=='10:32 AM' and r['dlB']=='1:16 PM',r)
     check('attempt times by lift-order position',r['l1sq']==['9:04 AM','9:16 AM','9:28 AM'] and r['l2sq1']=='9:41 AM',r)
-    check('warm-up weights & times (backwards from opener)',r['wu'][0]==[20,'8:37 AM'] and r['wu'][1]==[85,'8:40 AM'] and r['wu'][-1]==[197.5,'8:58 AM'],r['wu'])
+    # opener 9:04; each set takes 1 min + its rest after (3,3,3,4,4,4,6 → 27 min rest + 7 sets)
+    check('warm-up weights & start times (set time + rest after, backwards from opener)',r['wu'][0]==[20,'8:30 AM'] and r['wu'][1]==[85,'8:34 AM'] and r['wu'][-1]==[197.5,'8:57 AM'],r['wu'])
+    r2=await E(pg,"""()=>{state.meet.setMinutes='0';const w=computeWarmups(state.lifters[0],'squat').sets.map(x=>formatTime(x.time));
+       state.meet.setMinutes='2';const w2=computeWarmups(state.lifters[0],'squat').sets.map(x=>formatTime(x.time));state.meet.setMinutes='1';return [w[0],w[6],w2[0],w2[6]]}""")
+    check('time per set: 0 = old start-to-start timing, 2 = longer',r2==['8:37 AM','8:58 AM','8:23 AM','8:56 AM'],r2)
+    check('stretching ends when set 1 starts (with set time)',await E(pg,"formatTime(computeWarmups(state.lifters[0],'squat').stretch.time)")=='8:20 AM')
     check('QT: collegiate team roster M82.5=600, raw nats open=672.5',r['qc1']['value']==600 and r['qn1']['value']==672.5,r)
     check('QT: independent F60=360, junior F60=345',r['qc2']['value']==360 and r['qn2']['value']==345,r)
     q=await E(pg,"""()=>{const d=qualifyingData();return {tF:d.collegiate.team.raw.F.kg,tM:d.collegiate.team.raw.M.kg,iF:d.collegiate.independent.raw.F.kg,iM:d.collegiate.independent.raw.M.kg,
@@ -395,7 +400,7 @@ async def main():
     check('time check works (control: full plan has times)',bool(_re.search(time_re,await E(pg,"reportHTML()"))))
     check('pre-meet plan: no clock times',not _re.search(time_re,pre),_re.findall(r'.{30}'+time_re,pre)[:3])
     check('pre-meet plan: no rack heights, order or results',all(w not in pre for w in ['Rack','rack 12','order SQ','✓ good','Run sheet','att ·']))
-    check('pre-meet plan: has attempts, totals, warm-ups, rest and stretching',all(w in pre for w in ['230–235','Collegiate (','min to opener','min to next','Stretching / mobility · 10 min','hips','25 + 5']) ,pre[:200])
+    check('pre-meet plan: has attempts, totals, warm-ups, rest and stretching',all(w in pre for w in ['230–235','Collegiate (','6 min, then opener','>3 min<','Rest after','min to load, walk out and lift','Stretching / mobility · 10 min','hips','25 + 5']) ,pre[:200])
     check('pre-meet plan: one page per lifter',pre.count('class="pb"')==len(await E(pg,"state.lifters"))-1)
     await pg.click('[data-act=printPreMeetPlan]'); await pg.wait_for_timeout(200)
     check('pre-meet plan button works',not errs,errs)
@@ -454,6 +459,7 @@ async def main():
     check('old free-text class "83kg" kept as 83',r['cls']=='83')
     check('new fields filled in (results, live)',r['res']==3 and r['live']==['squat','bench','dead'])
     check('old plan gets collars=off',await E(pg,"state.meet.collars")==False)
+    check('old plan gets 1 min per warm-up set',await E(pg,"state.meet.setMinutes")=='1')
     check('old plan starts with nothing checked',await E(pg,"JSON.stringify([state.lifters[0].checked,state.sessions[0].checked,state.meet.checked])")=='[{},{},{}]')
     check('old plan gets 10 min stretching and keeps its custom sets',await E(pg,"[state.lifters[0].warmups.squat.stretchMin,state.lifters[0].warmups.squat.sets.length].join()")=='10,2')
     check('old plan gets empty rack heights',await E(pg,"JSON.stringify(state.lifters[0].rack)")=='{"squat":"","bench":"","benchSafety":""}')

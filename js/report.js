@@ -15,7 +15,7 @@ function reportHeader() {
   const m = state.meet;
   const starts = state.sessions.map(s => `${esc(s.name)}: squat ${formatTime(parseTime(s.start))}`).join(' · ');
   return `<h1>${esc(m.name || 'Meet plan')}</h1>
-    <div class="hint">${esc(m.date || '')} · ${starts} · ${esc(m.secPerAttempt)} s/attempt · printed ${new Date().toLocaleString()}</div>`;
+    <div class="hint">${esc(m.date || '')} · ${starts} · ${esc(m.secPerAttempt)} s/attempt · ${formatWeight(setMinutes())} min per warm-up set · printed ${new Date().toLocaleString()}</div>`;
 }
 
 function reportSchedule() {
@@ -94,7 +94,8 @@ function preMeetReportHTML() {
   const date = m.date ? new Date(m.date + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
   return `<div class="rep">
     <h1>${esc(m.name || 'Meet plan')}: pre-meet plan</h1>
-    <div class="hint">${esc(date)}${date ? ' · ' : ''}Times, lifting order and rack heights are set at weigh-ins. · Printed ${new Date().toLocaleDateString()}</div>
+    <div class="hint">${esc(date)}${date ? ' · ' : ''}Times, lifting order and rack heights are set at weigh-ins.
+      Rest is the time between sets; each set allows ~${formatWeight(setMinutes())} min to load, walk out and lift. · Printed ${new Date().toLocaleDateString()}</div>
     ${state.lifters.map((l, i) => preMeetLifter(l, i)).join('')}
   </div>`;
 }
@@ -131,11 +132,11 @@ function preMeetWarmups(l, L) {
     return `<tr><td>${i + 1}</td>
       <td><b>${formatWeight(s.weight)} × ${esc(s.reps)}</b>${otherUnitHTML(s.weight)}</td>
       <td class="hint">${pct}</td><td>${platesPerSide(s.weight)}</td>
-      <td>${formatWeight(s.rest)} min ${last ? 'to opener' : 'to next'}</td></tr>`;
+      <td>${formatWeight(s.rest)} min${last ? ', then opener' : ''}</td></tr>`;
   }).join('');
   return `<div class="lift-${L}">
     <h3>${LIFT_NAME[L]} warm-ups <span class="hint">(base ${formatWeight(calc.base)} ${meetUnit()} / ${otherUnitText(calc.base)})</span></h3>
-    <table><thead><tr><th>#</th><th>Weight</th><th>% of base</th><th>Plates/side</th><th>Rest</th></tr></thead><tbody>
+    <table><thead><tr><th>#</th><th>Weight</th><th>% of base</th><th>Plates/side</th><th>Rest after</th></tr></thead><tbody>
       ${stretch}${rows}
       <tr><td>→</td><td><b>Opener ${formatRange(opener)}</b>${otherUnitRangeHTML(opener)}</td><td></td><td>${opener ? platesPerSide(opener.lo, true) : ''}</td><td></td></tr>
     </tbody></table></div>`;

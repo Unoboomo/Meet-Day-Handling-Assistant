@@ -255,13 +255,14 @@ function warmupCard(l, L, times) {
     ${stretchRow(l, L, calc)}
     <div class="tw"><table class="wut"><thead><tr>
       <th>#</th><th>% of base</th><th>or fixed</th><th>Reps</th>
-      <th title="Start of this set to start of the next set. On the last set: time from final warm-up to the opener.">Rest → next (min)</th>
+      <th title="Rest after this set: from finishing it to starting the next. On the last set: from finishing it to the opener.">Rest after (min)</th>
       <th>Weight</th><th>Plates / side</th><th>Time</th><th>Before opener</th><th></th></tr></thead>
       <tbody>${rows}${openerRow}</tbody></table></div>
     <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       ${button('+ Add set', 'addWarmupSet', { l: L }, 'btn sm')}
       ${collarsCheckbox()}
-      <span class="hint">“or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit};
+      <span class="hint">Times are when each set starts. Each set takes ${formatWeight(setMinutes())} min (Meet tab), plus the rest after it.
+        “or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit};
         plates are per side on a ${formatWeight(barWeight())} ${unit} bar${warmupCollars() ? ` with ${formatWeight(collarWeight())} ${unit} collars` : ', no collars'}. Opener plates always include collars (platform).</span>
     </div>`;
   return checkableCard({

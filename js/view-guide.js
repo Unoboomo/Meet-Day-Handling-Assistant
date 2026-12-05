@@ -37,6 +37,7 @@ const GUIDE_TOPICS = [
         <li><b>Meet date:</b> turns on the live clock and countdowns on the day.</li>
         <li><b>Units:</b> kg for USAPL. Every weight also shows the lb amount in small grey text.</li>
         <li><b>Avg seconds per attempt:</b> the planned pace (60 s is typical). Live tracking replaces it with the real pace on the day.</li>
+        <li><b>Time per warm-up set:</b> how long one warm-up set takes (loading, walk-out, reps). 1 minute by default.</li>
         <li><b>Flag overlaps closer than:</b> warns when two of your lifters need you within that many minutes of each other.</li>
         <li><b>Competition collars on warm-ups:</b> tick this if the warm-up room uses collars. It changes the plate maths. Attempts on the platform always include collars.</li>
         <li><b>Sessions:</b> set the scheduled squat start, and list the flights <i>in lifting order</i> with how many lifters are in each.
@@ -63,8 +64,9 @@ const GUIDE_TOPICS = [
     body: `
       <ul>
         <li>Each set is a <b>% of the base</b> (usually that lift's opener), or a <b>fixed weight</b> (or the word <code>bar</code>) in the "or fixed" box.</li>
-        <li><b>Rest → next</b> is minutes from the <i>start</i> of one set to the start of the next.
-          On the <b>last set</b> it's the time from the final warm-up to the opener.</li>
+        <li><b>Rest after</b> is the real rest between sets: from <i>finishing</i> one set to starting the next.
+          On the <b>last set</b> it's from finishing the final warm-up to the opener.</li>
+        <li>Each set itself is allowed <b>Time per warm-up set</b> (1 min by default; Meet tab) for loading, walking out and lifting. The times shown are when each set <i>starts</i>.</li>
         <li>Times count <b>backwards from the opener</b>, so when the opener time moves, every warm-up moves with it.</li>
         <li>If the opener is a range, choose whether warm-ups use its low end, middle or high end.</li>
         <li><b>Stretching before set 1:</b> minutes of stretching/mobility before the first warm-up (set 0 for none), plus notes on what to do.
