@@ -125,6 +125,15 @@ td.res-good { background: #f0fdf4; }
 td.res-miss { background: #fef2f2; }
 tr.live-row { background: #fefce8; }
 .qt-box { min-width: 230px; flex: 1; }
+
+/* Meet-day details: order # and rack heights, one column per lift */
+.dayof { margin-top: 14px; padding: 12px; background: var(--soft); border-radius: 8px; }
+.dayof h3 { margin-bottom: 8px; }
+.dayof-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.dayof-grid > div { display: flex; flex-direction: column; gap: 8px; background: #fff; border-radius: 8px; padding: 10px; border-top: 3px solid var(--c); }
+.dayof-grid b { color: var(--c); }
+.rack { font-size: .85em; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.nowbar .rack { color: #d4d4d8; }
 .qt-box .big { font-size: 22px; font-weight: 800; }
 
 .wu { border-top: 4px solid var(--c); }

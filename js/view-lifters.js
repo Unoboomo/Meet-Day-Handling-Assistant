@@ -51,11 +51,27 @@ function lifterInfoCard(l, times) {
       <label>Session ${dropdown('lifter', 'sessionId', l.sessionId, state.sessions.map(s => [s.id, s.name]))}</label>
       <label>Flight ${dropdown('lifter', 'flight', l.flight, flightChoices(l, session))}</label>
     </div>
-    <div class="row" style="margin-top:12px;margin-bottom:0">
-      ${LIFTS.map(L => `<label style="min-width:110px;max-width:130px">${LIFT_NAME[L]} order # ${field('lifter', 'pos.' + L, l.pos[L], { mode: 'numeric' })}</label>`).join('')}
-      <span class="hint" style="flex:1;min-width:220px">Where they fall in the flight's lifting order (1 = first). Order goes by attempt weight, so it can differ per lift.</span>
+    ${meetDayDetails(l)}
+    <label style="margin-top:12px">Notes ${field('lifter', 'notes', l.notes, { mode: 'text', placeholder: 'cues, gear, anything else…' })}</label>
+  </div>`;
+}
+
+/**
+ * Lifting order and rack heights, grouped by lift. Both are confirmed at weigh-ins:
+ * order depends on everyone's openers; rack heights are set on the meet's own racks.
+ */
+function meetDayDetails(l) {
+  const order = L => `<label>Order # ${field('lifter', 'pos.' + L, l.pos[L], { mode: 'numeric' })}</label>`;
+  const rack = (key, label) => `<label>${label} ${field('lifter', 'rack.' + key, l.rack[key], { mode: 'text', placeholder: 'e.g. 12' })}</label>`;
+  return `<div class="dayof">
+    <h3>Meet-day details <span class="hint">(confirm at weigh-ins)</span></h3>
+    <div class="dayof-grid">
+      <div class="lift-squat"><b>Squat</b>${order('squat')}${rack('squat', 'Rack height')}</div>
+      <div class="lift-bench"><b>Bench</b>${order('bench')}${rack('bench', 'Rack height')}${rack('benchSafety', 'Safety height')}</div>
+      <div class="lift-dead"><b>Deadlift</b>${order('dead')}</div>
     </div>
-    <label style="margin-top:12px">Notes ${field('lifter', 'notes', l.notes, { mode: 'text', placeholder: 'cues, rack heights, gear…' })}</label>
+    <p class="hint" style="margin:8px 0 0">Order # = where they open in the flight (1 = first). It sets the warm-up times, so update it once openers are in.
+      Rack heights show next to each attempt on the Timeline and in the PDF.</p>
   </div>`;
 }
 

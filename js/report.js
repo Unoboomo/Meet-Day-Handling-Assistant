@@ -30,8 +30,10 @@ function reportLifter(l) {
   const session = sessionOf(l);
   const details = [l.sex, l.cls ? l.cls + 'kg' : '', l.division, l.equip, l.roster ? 'team roster' : ''].filter(Boolean).map(esc).join(' ');
   const order = `order SQ ${esc(l.pos.squat)} / BP ${esc(l.pos.bench)} / DL ${esc(l.pos.dead)}`;
+  const racks = ['squat', 'bench'].map(L => rackText(l, L) && `${LIFT_NAME[L]}: ${rackText(l, L)}`).filter(Boolean).join(' · ');
   return `<div class="pb">
     <h2>${esc(l.name)} <span class="hint">${details} · ${esc(session.name)} · Flight ${esc(l.flight)} · ${order}</span></h2>
+    ${racks ? `<div><b>Rack heights</b> ${esc(racks)}</div>` : ''}
     ${l.notes ? `<div class="hint">Notes: ${esc(l.notes)}</div>` : ''}
     ${reportAttempts(l, times)}${reportTotals(l)}${LIFTS.map(L => reportWarmups(l, L, times)).join('')}</div>`;
 }
@@ -73,7 +75,7 @@ function reportWarmups(l, L, times) {
 
 function reportRunSheet() {
   const rows = allEvents('all').map(e => `<tr${e.kind === 'att' ? ' style="font-weight:700"' : ''}>
-    <td>${formatTime(e.t)}</td><td>${esc(e.name)}</td><td>${eventLabel(e)}</td><td>${eventWeightHTML(e)}</td>
+    <td>${formatTime(e.t)}</td><td>${esc(e.name)}</td><td>${eventLabel(e)}${eventRackHTML(e)}</td><td>${eventWeightHTML(e)}</td>
     <td>${eventPlates(e)}</td><td>${e.kind === 'wu' ? `≈${e.attemptsBefore} att` : ''}</td></tr>`).join('');
   return `<div class="pb"><h2>Run sheet (all lifters)</h2>
     <table><thead><tr><th>Time</th><th>Lifter</th><th>Event</th><th>Weight</th><th>Plates/side</th><th>Before opener</th></tr></thead><tbody>${rows}</tbody></table></div>`;

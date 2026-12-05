@@ -73,6 +73,7 @@ function newLifter(session = state?.sessions?.[0]) {
     id: uid(), name: 'New lifter', sex: '', cls: '', division: 'Open', equip: 'raw', roster: true, notes: '',
     sessionId: session?.id || '', flight: session?.flights?.[0]?.name || 'A',
     pos: { squat: '1', bench: '1', dead: '1' },                         // spot in the flight's lifting order
+    rack: { squat: '', bench: '', benchSafety: '' },                     // rack heights (free text, e.g. "12" or "6 out")
     attempts: { squat: ['', '', ''], bench: ['', '', ''], dead: ['', '', ''] }, // planned (text, may be a range)
     results: newResults(),                                               // meet day: {res: ''|'good'|'miss', w: taken}
     quals: { collegiate: '', rawNats: '' },                              // manual overrides of qualifying totals
@@ -158,10 +159,12 @@ function normalizeLifter(l, sessions) {
     equip: l.equip === 'equipped' ? 'equipped' : 'raw',
     roster: l.roster !== false && l.roster !== 'false',
     pos: { ...base.pos, ...(isObject(l.pos) ? l.pos : {}) },
+    rack: { ...base.rack, ...(isObject(l.rack) ? l.rack : {}) },
     quals: { ...base.quals, ...(isObject(l.quals) ? l.quals : {}) },
     attempts: {}, results: {}, warmups: {},
   };
   if (!sessions.some(s => s.id === out.sessionId)) out.sessionId = sessions[0].id;
+  for (const k of Object.keys(base.rack)) out.rack[k] = toStr(out.rack[k]);
 
   for (const L of LIFTS) {
     const planned = l.attempts?.[L];

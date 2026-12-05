@@ -54,11 +54,11 @@ function moveBetweenDevicesCard() {
 }
 
 function pasteLiftersCard() {
-  const example = `${LIFTER_CSV_COLUMNS.join(',')}\nAlex,M,82.5,Open,raw,yes,Session 1,A,4,6,5,210,222.5,230-235,135,142.5,147.5-150,250,265,272.5-280,,`;
+  const example = `${LIFTER_CSV_COLUMNS.join(',')}\nAlex,M,82.5,Open,raw,yes,Session 1,A,4,6,5,12,6,3,210,222.5,230-235,135,142.5,147.5-150,250,265,272.5-280,,`;
   return `<div class="card"><h2>Paste lifters (CSV or straight from a spreadsheet)</h2>
     <p class="hint">Copy rows from Google Sheets or Excel, including a header row, and paste below. Lifters are matched by name and updated; new names are added. Blank cells are left alone; ranges like <code>200-205</code> work. Only <code>name</code> is required. Columns:</p>
     <p><code style="font-size:12px;word-break:break-all">${LIFTER_CSV_COLUMNS.join(', ')}</code></p>
-    <p class="hint">sex = M/F · class = e.g. 82.5 or 140+ · division = Open, Junior, Teen 3, Master 1… · team_roster = yes/no · leave the two total columns blank to use the USAPL sheet.</p>
+    <p class="hint">sex = M/F · class = e.g. 82.5 or 140+ · division = Open, Junior, Teen 3, Master 1… · team_roster = yes/no · squat_rack / bench_rack / bench_safety = rack heights as you'd write them · leave the two total columns blank to use the USAPL sheet.</p>
     <textarea id="csvIn" placeholder="${esc(example)}"></textarea>
     <div class="row" style="margin-top:10px;margin-bottom:0">
       ${button('Import rows', 'importPastedLifters', {}, 'btn pri')}${button('Download current lifters as CSV', 'downloadLiftersCSV')}

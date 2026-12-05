@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (118 checks).
+Meet Day Handler: automated test suite (125 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -173,6 +173,18 @@ async def main():
     await pg.locator('.wu.lift-squat [data-k=collars]').click()
     check('toggle off again',await E(pg,"state.meet.collars")==False and (await wu())[1]==before[1])
 
+    # ----- meet-day details: order # and rack heights together -----
+    check('order # and rack heights are in one meet-day section',await pg.locator('.dayof [data-k="pos.squat"]').count()==1 and await pg.locator('.dayof [data-k="rack.squat"]').count()==1
+          and await pg.locator('.dayof [data-k="rack.bench"]').count()==1 and await pg.locator('.dayof [data-k="rack.benchSafety"]').count()==1 and await pg.locator('.dayof [data-k="rack.dead"]').count()==0)
+    check('rack boxes open the full keyboard',await pg.locator('[data-k="rack.squat"]').get_attribute('inputmode')=='text')
+    await pg.fill('[data-k="rack.squat"]','12'); await pg.fill('[data-k="rack.bench"]','6 out'); await pg.fill('[data-k="rack.benchSafety"]','3')
+    r=await E(pg,"""()=>{const ev=allEvents().filter(e=>e.lid===currentLifter().id&&e.kind==='att');return {sq:ev.find(e=>e.L==='squat').rack,bp:ev.find(e=>e.L==='bench').rack,dl:ev.find(e=>e.L==='dead').rack,wu:allEvents().find(e=>e.kind==='wu').rack}}""")
+    check('rack heights attach to attempts (not warm-ups, not deadlift)',r=={'sq':'rack 12','bp':'rack 6 out · safeties 3','dl':'','wu':None},r)
+    await pg.click('nav button:has-text("Timeline")')
+    check('run sheet shows rack heights next to attempts',await pg.locator('.evt td:has-text("rack 12")').count()==3 and await pg.locator('.evt td:has-text("safeties 3")').count()==3)
+    check('PDF shows rack heights',('Rack heights' in await E(pg,"reportHTML()")) and ('rack 6 out' in await E(pg,"reportHTML()")))
+    await pg.click('nav button:has-text("Lifters")')
+
     # ================= 4. results & projection =================
     for sel in ['[data-act=markResult][data-l=squat][data-n="0"][data-v=good]','[data-act=markResult][data-l=squat][data-n="1"][data-v=miss]','[data-act=markResult][data-l=squat][data-n="2"][data-v=good]']: await pg.click(sel)
     check('good on a range attempt w/o weight warns',await pg.locator('text=enter weight taken').count()==1)
@@ -274,16 +286,17 @@ async def main():
     check('restore from backup works',await E(pg,"state.lifters[0].name")!='CHANGED AGAIN')
 
     # ================= 8. CSV paste =================
-    csv='name,sex,class,division,equipment,team_roster,session,flight,squat_pos,squat1,squat2,squat3,bench1,dead1\n"Smith, Jo",F,-63kg,Junior,raw,no,Session 1,A,2,100,105,"110-112.5",55,130\nExample Lifter 2,,,,,,,,,,,,60,\n'
+    csv='name,sex,class,division,equipment,team_roster,session,flight,squat_pos,squat_rack,bench_rack,bench_safety,squat1,squat2,squat3,bench1,dead1\n"Smith, Jo",F,-63kg,Junior,raw,no,Session 1,A,2,9,4,2,100,105,"110-112.5",55,130\nExample Lifter 2,,,,,,,,,,,,,,,60,\n'
     await pg.fill('#csvIn',csv); await pg.click('[data-act=importPastedLifters]')
     r=await E(pg,"""()=>{const j=state.lifters.find(l=>l.name==='Smith, Jo'),e=state.lifters.find(l=>l.name==='Example Lifter 2');return {j:j&&{sex:j.sex,cls:j.cls,div:j.division,roster:j.roster,sq:j.attempts.squat,pos:j.pos.squat},e:{bp:e.attempts.bench[0],sq:e.attempts.squat[0]}}}""")
     check('CSV: quoted comma in name, class normalised, Junior -> Junior (20-23), roster no',r['j']=={'sex':'F','cls':'63','div':'Junior (20-23)','roster':False,'sq':['100','105','110-112.5'],'pos':'2'},r)
     check('CSV: existing lifter updated, blanks left alone',r['e']=={'bp':'60','sq':'120'},r)
+    check('CSV: rack heights imported',await E(pg,"JSON.stringify(state.lifters.find(l=>l.name==='Smith, Jo').rack)")=='{"squat":"9","bench":"4","benchSafety":"2"}')
     tsv='name\tbench2\nSmith, Jo\t57.5\n'; await pg.fill('#csvIn',tsv); await pg.click('[data-act=importPastedLifters]')
     check('tab-separated paste (from Google Sheets)',await E(pg,"state.lifters.find(l=>l.name==='Smith, Jo').attempts.bench[1]")=='57.5')
 
     # ================= 9. XSS safety =================
-    await E(pg,"()=>{state.lifters[0].name='<img src=x onerror=window.__x=1>';state.lifters[0].notes='\"><script>window.__x=2</script>';savePlan();render()}")
+    await E(pg,"()=>{state.lifters[0].name='<img src=x onerror=window.__x=1>';state.lifters[0].notes='\"><script>window.__x=2</script>';state.lifters[0].rack.squat='<img src=x onerror=window.__x=3>';savePlan();render()}")
     for t in ['Lifters','Timeline','Meet']: await pg.click(f'nav button:has-text("{t}")')
     await E(pg,"document.getElementById('printArea').innerHTML=reportHTML()")
     check('user text is escaped everywhere (no script runs)',await E(pg,"window.__x")is None)
@@ -325,6 +338,7 @@ async def main():
     check('old free-text class "83kg" kept as 83',r['cls']=='83')
     check('new fields filled in (results, live)',r['res']==3 and r['live']==['squat','bench','dead'])
     check('old plan gets collars=off',await E(pg,"state.meet.collars")==False)
+    check('old plan gets empty rack heights',await E(pg,"JSON.stringify(state.lifters[0].rack)")=='{"squat":"","bench":"","benchSafety":""}')
     check('unknown fields preserved (forward compatible)',r['keep']=={'keep':'me'} and r['top']==[1,2,3],r)
     check('pre-upgrade backup kept',r['snap'])
     for t in ['Lifters','Meet','Timeline','Save / Load']: await pg.click(f'nav button:has-text("{t}")')

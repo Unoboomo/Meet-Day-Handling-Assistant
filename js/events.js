@@ -24,7 +24,7 @@ function allEvents(sessionFilter = 'all') {
           attemptsBefore: set.attemptsBefore, minutesBefore: set.minutesBefore });
       });
       times[L].forEach((t, n) => {
-        events.push({ ...base, t, kind: 'att', n, r: attemptWeight(lifter, L, n), res: lifter.results[L][n].res });
+        events.push({ ...base, t, kind: 'att', n, r: attemptWeight(lifter, L, n), res: lifter.results[L][n].res, rack: rackText(lifter, L) });
       });
     }
   }
@@ -51,6 +51,19 @@ function findOverlaps(events) {
 }
 
 const RESULT_LABEL = { good: '✓ good', miss: '✗ miss' };
+
+/** Rack heights for a lift as plain text: "rack 12", "rack 6 · safeties 3", or '' (none / deadlift). */
+function rackText(lifter, lift) {
+  const r = lifter.rack || {};
+  if (lift === 'squat') return r.squat ? `rack ${r.squat}` : '';
+  if (lift === 'bench') return [r.bench && `rack ${r.bench}`, r.benchSafety && `safeties ${r.benchSafety}`].filter(Boolean).join(' · ');
+  return '';
+}
+
+/** Rack heights as a small grey note in HTML (attempts only; empty otherwise). */
+function eventRackHTML(e) {
+  return e.kind === 'att' && e.rack ? ` <span class="rack">${esc(e.rack)}</span>` : '';
+}
 
 /** "Squat 2nd attempt · ✓ good" or "Bench warm-up 3". Plain text. */
 function eventLabel(e) {

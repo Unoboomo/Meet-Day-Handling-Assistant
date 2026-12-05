@@ -27,7 +27,7 @@ function parseCSV(text) {
 
 /** Columns for pasting / exporting lifters. Only "name" is required when pasting. */
 const LIFTER_CSV_COLUMNS = ['name', 'sex', 'class', 'division', 'equipment', 'team_roster', 'session', 'flight',
-  'squat_pos', 'bench_pos', 'dead_pos', 'squat1', 'squat2', 'squat3', 'bench1', 'bench2', 'bench3',
+  'squat_pos', 'bench_pos', 'dead_pos', 'squat_rack', 'bench_rack', 'bench_safety', 'squat1', 'squat2', 'squat3', 'bench1', 'bench2', 'bench3',
   'dead1', 'dead2', 'dead3', 'collegiate_total', 'raw_nats_total'];
 
 /** Rows from pasted text: tab-separated (copied from Sheets/Excel) or CSV. */
@@ -90,8 +90,10 @@ function applyCsvRow(lifter, row) {
   set(row.flight, v => { lifter.flight = v.toUpperCase(); });
   for (const L of LIFTS) {
     set(row[L + '_pos'], v => { lifter.pos[L] = v; });
+    if (L !== 'dead') set(row[L + '_rack'], v => { lifter.rack[L] = v; });
     [1, 2, 3].forEach(k => set(row[L + k] ?? row[L + '_' + k], v => { lifter.attempts[L][k - 1] = v; }));
   }
+  set(row.bench_safety ?? row.bench_safeties, v => { lifter.rack.benchSafety = v; });
   set(row.collegiate_total ?? row.collegiate, v => { lifter.quals.collegiate = v; });
   set(row.raw_nats_total ?? row.raw_nats, v => { lifter.quals.rawNats = v; });
 }
@@ -110,7 +112,7 @@ function matchDivision(text, lifter) {
 function liftersCSV() {
   const rows = state.lifters.map(l => [
     l.name, l.sex, l.cls, l.division, l.equip, l.roster ? 'yes' : 'no', sessionOf(l).name, l.flight,
-    l.pos.squat, l.pos.bench, l.pos.dead,
+    l.pos.squat, l.pos.bench, l.pos.dead, l.rack.squat, l.rack.bench, l.rack.benchSafety,
     ...l.attempts.squat, ...l.attempts.bench, ...l.attempts.dead,
     l.quals.collegiate, l.quals.rawNats,
   ]);
@@ -119,9 +121,9 @@ function liftersCSV() {
 
 /** Every warm-up and attempt in time order, for Excel / Sheets. */
 function runSheetCSV() {
-  const header = ['Time', 'Lifter', 'Lift', 'Event', `Weight (${meetUnit()})`, otherUnit(), 'Reps', 'Plates/side', 'Attempts before opener'];
+  const header = ['Time', 'Lifter', 'Lift', 'Event', `Weight (${meetUnit()})`, otherUnit(), 'Reps', 'Plates/side', 'Attempts before opener', 'Rack'];
   const rows = allEvents('all').map(e => e.kind === 'att'
-    ? [formatTime(e.t), e.name, LIFT_NAME[e.L], `${ORDINAL[e.n]} attempt`, formatRange(e.r), e.r ? otherUnitRangeText(e.r) : '', '1', e.r ? platesPerSide(e.r.lo, true) : '', '']
-    : [formatTime(e.t), e.name, LIFT_NAME[e.L], `Warm-up ${e.i + 1}`, formatWeight(e.w), otherUnitText(e.w), e.reps, platesPerSide(e.w), e.attemptsBefore]);
+    ? [formatTime(e.t), e.name, LIFT_NAME[e.L], `${ORDINAL[e.n]} attempt`, formatRange(e.r), e.r ? otherUnitRangeText(e.r) : '', '1', e.r ? platesPerSide(e.r.lo, true) : '', '', e.rack]
+    : [formatTime(e.t), e.name, LIFT_NAME[e.L], `Warm-up ${e.i + 1}`, formatWeight(e.w), otherUnitText(e.w), e.reps, platesPerSide(e.w), e.attemptsBefore, '']);
   return toCSV([header, ...rows]);
 }

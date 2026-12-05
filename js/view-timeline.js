@@ -125,7 +125,8 @@ function myLiftersUntil(session, lift, anchor) {
       const w = attemptWeight(l, lift, n);
       const when = slot === current ? '<b>on the platform now</b>'
         : `in <b>${slot - current}</b> attempt${slot - current === 1 ? '' : 's'} · ~${formatTime(attemptTimes(l)?.[lift]?.[n])}`;
-      return `<div class="lift-${lift}"><b>${esc(l.name)}</b> · ${ORDINAL[n]} ${w ? formatRange(w) + otherUnitRangeHTML(w) : ''}<br>${when}</div>`;
+      const rack = rackText(l, lift);
+      return `<div class="lift-${lift}"><b>${esc(l.name)}</b> · ${ORDINAL[n]} ${w ? formatRange(w) + otherUnitRangeHTML(w) : ''}${rack ? ` <span class="rack">${esc(rack)}</span>` : ''}<br>${when}</div>`;
     }
     return `<div class="lift-${lift}"><b>${esc(l.name)}</b> · ${LIFT_NAME[lift]} done</div>`;
   }).join('');
@@ -138,7 +139,7 @@ function nowBarHTML() {
   const upcoming = timelineEvents.filter(e => e.t >= now - 0.25).slice(0, 4);
   const cards = upcoming.length
     ? upcoming.map(e => `<div class="ev lift-${e.L}"><div class="cd">${formatCountdown(e.t - now)}</div>
-        <div class="lb"><b>${esc(e.name)}</b> · ${eventLabel(e)}<br>${eventWeightHTML(e)} · ${formatTime(e.t)}</div></div>`).join('')
+        <div class="lb"><b>${esc(e.name)}</b> · ${eventLabel(e)}${eventRackHTML(e)}<br>${eventWeightHTML(e)} · ${formatTime(e.t)}</div></div>`).join('')
     : '<div>Nothing left on the schedule.</div>';
   const clock = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   return `<div><div class="hint" style="color:#a1a1aa">Now</div><div class="clock">${clock}</div></div><div class="nx">${cards}</div>`;
@@ -194,7 +195,7 @@ function chartRow(lifter, events, x) {
     return `<div class="g-band lift-${L}" style="left:${x(ev[0].t)}px;width:${width}px"></div>`;
   }).join('');
   const marks = events.map(e => {
-    const tip = esc(`${lifter.name} · ${eventLabel(e)} · ${eventWeightText(e)} · ${formatTime(e.t)}`);
+    const tip = esc(`${lifter.name} · ${eventLabel(e)}${e.rack ? ' · ' + e.rack : ''} · ${eventWeightText(e)} · ${formatTime(e.t)}`);
     const cls = `lift-${e.L} ${e.overlap ? 'g-cf' : ''}`;
     return e.kind === 'att'
       ? `<div class="g-at ${cls}" style="left:${x(e.t)}px" title="${tip}">${e.n + 1}</div>`
@@ -216,7 +217,7 @@ function runSheetCard(events) {
     }
     const before = e.kind === 'wu' ? `≈${e.attemptsBefore} att · ${Math.round(e.minutesBefore)} min` : '';
     return `<tr class="${classes.join(' ')}"><td>${formatTime(e.t)}</td><td><span class="tag lift-${e.L}">${esc(e.name)}</span></td>
-      <td>${eventLabel(e)}</td><td>${eventWeightHTML(e)}</td><td class="hint">${eventPlates(e)}</td><td class="hint">${before}</td></tr>`;
+      <td>${eventLabel(e)}${eventRackHTML(e)}</td><td>${eventWeightHTML(e)}</td><td class="hint">${eventPlates(e)}</td><td class="hint">${before}</td></tr>`;
   }).join('');
   return `<div class="card"><h2>Run sheet</h2><div class="tw"><table class="evt">
     <thead><tr><th>Time</th><th>Lifter</th><th>Event</th><th>Weight</th><th>Plates / side</th><th>Before opener</th></tr></thead>
