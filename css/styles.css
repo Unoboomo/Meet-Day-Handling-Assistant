@@ -76,6 +76,14 @@ input.todo { background: #fdefb8; border-color: #e0a526; box-shadow: 0 0 0 1px #
 .card.is-checked .tick { color: var(--good); }
 .check-count { display: inline-block !important; margin-top: 4px; margin-left: 4px; font-size: 11px !important; font-weight: 700; color: var(--good) !important; background: #dcfce7; border-radius: 99px; padding: 1px 8px; }
 .check-count.all { background: var(--good); color: #fff !important; }
+.backup-actions { white-space: nowrap; }
+.backup-actions .btn { margin-right: 4px; }
+.backup-actions .confirm { white-space: normal; margin-top: 6px; }
+.guide-topic { border-top: 1px solid var(--line); padding: 10px 0; }
+.guide-topic summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+.guide-body { padding: 4px 4px 0; line-height: 1.6; }
+.guide-body li { margin: 4px 0; }
+.guide-body ul ul { margin-top: 2px; }
 .todo-note { background: #fdefb8; color: #854d0e; border: 1px solid #e0a526; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
 
 button { font: inherit; cursor: pointer; }

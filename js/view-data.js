@@ -67,14 +67,28 @@ function pasteLiftersCard() {
 
 function backupsCard() {
   const backups = listBackups();
-  const rows = backups.map(b => `<tr><td>${esc(b.label)}</td>
-      <td class="hint">${b.lifters} lifter${b.lifters === 1 ? '' : 's'}${b.savedAt ? ' · saved ' + new Date(b.savedAt).toLocaleString() : ''}</td>
-      <td>${button('Restore', 'restoreBackup', { k: b.key }, 'btn sm')} ${button('Download', 'downloadBackup', { k: b.key }, 'btn sm')}</td></tr>`).join('');
+  const row = b => `<tr><td>${b.manual ? '<b>' + esc(b.label.slice(MANUAL_BACKUP.length)) + '</b>' : esc(b.label)}</td>
+      <td class="hint">${b.lifters} lifter${b.lifters === 1 ? '' : 's'}${b.savedAt ? ' · plan last edited ' + new Date(b.savedAt).toLocaleString() : ''}</td>
+      <td class="backup-actions">${button('Restore', 'restoreBackup', { k: b.key }, 'btn sm')}${button('Download', 'downloadBackup', { k: b.key }, 'btn sm')}
+        ${confirmButton('del:' + b.key, 'Delete', 'Delete this backup? This can\'t be undone.', 'Yes, delete', 'deleteBackup', { k: b.key }, 'btn sm danger')}</td></tr>`;
+  const manual = backups.filter(b => b.manual), auto = backups.filter(b => !b.manual);
   return `<div class="card"><h2>Backups on this device</h2>
-    <p class="hint" style="margin-top:0">One automatic copy per day (last 7 days), plus a copy before every import, upgrade, example load or erase. These live in this browser only, so export a file too.</p>
-    ${backups.length ? `<div class="tw"><table class="sched"><tbody>${rows}</tbody></table></div>` : '<p class="hint">None yet.</p>'}
-    <p class="hint" style="margin-bottom:0">App version ${APP_VERSION} · data format v${SCHEMA}${state.version > SCHEMA ? ` (this plan: v${esc(state.version)})` : ''}</p></div>`;
+    <div class="row save-backup">
+      <label style="flex:1;min-width:200px">Name (optional)
+        <input type="text" id="backupName" placeholder="e.g. after weigh-ins" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      ${button('Save backup now', 'saveBackupNow', {}, 'btn pri')}
+      <span id="backupMsg" class="hint">${esc(backupMessage)}</span>
+    </div>
+    <h3 style="margin:4px 0 6px">Your saved backups</h3>
+    ${manual.length ? `<div class="tw"><table class="sched"><tbody>${manual.map(row).join('')}</tbody></table></div>` : '<p class="hint">None yet. Saved backups stay until you delete them.</p>'}
+    <h3 style="margin:14px 0 6px">Automatic backups</h3>
+    <p class="hint" style="margin-top:0">One per day (last 7 days), plus one before every import, upgrade, example load or erase.</p>
+    ${auto.length ? `<div class="tw"><table class="sched"><tbody>${auto.map(row).join('')}</tbody></table></div>` : '<p class="hint">None yet.</p>'}
+    <p class="hint" style="margin-bottom:0">Backups live in this browser only, so export a file too. App version ${APP_VERSION} · data format v${SCHEMA}${state.version > SCHEMA ? ` (this plan: v${esc(state.version)})` : ''}</p></div>`;
 }
+
+/** Message under "Save backup now" (e.g. "Saved."), shown until you leave the tab. */
+let backupMessage = '';
 
 function startOverCard() {
   return `<div class="card"><h2>Start over</h2><div class="row" style="margin:0">

@@ -9,7 +9,7 @@
 
 const ACTIONS = {
   /* ----- navigation ----- */
-  tab(b) { state.ui.tab = b.dataset.tab; window.scrollTo(0, 0); },
+  tab(b) { state.ui.tab = b.dataset.tab; backupMessage = ''; window.scrollTo(0, 0); },
   dismissNotice() { pageNotice = ''; },
   askConfirm(b) { pendingConfirm = b.dataset.key; },
   /** "Mark as checked" ⇄ "✓ Checked" on a section. */
@@ -169,6 +169,13 @@ const ACTIONS = {
     replacePlan(plan, `the backup "${b.dataset.k.slice(BACKUP_PREFIX.length)}"`);
     return false;
   },
+  saveBackupNow() {
+    const input = document.getElementById('backupName');
+    const ok = saveManualBackup(input?.value);
+    backupMessage = ok ? '✓ Backup saved.' : '⚠ Could not save: this browser\'s storage is full. Delete old backups or export a file instead.';
+    return renderOnly();
+  },
+  deleteBackup(b) { deleteBackup(b.dataset.k); return renderOnly(); },
   downloadBackup(b) {
     downloadFile(b.dataset.k.replace(/[^\w.-]+/g, '_') + '.json', localStorage.getItem(b.dataset.k) || '{}', 'application/json');
     return false;

@@ -250,15 +250,33 @@ function readStoredPlan() {
 
 /* ---------- Backups (copies kept in this browser) ----------
    • one automatic copy per day, last 7 days ("2026-12-05")
-   • one before every import / upgrade / example / erase ("before-import …") */
+   • one before every import / upgrade / example / erase ("before-import …")
+   • named copies you save yourself ("saved: after weigh-ins · 12/5 9:14 AM"), never removed automatically */
 
+const MANUAL_BACKUP = 'saved: ';
+
+/** Store a copy of the plan. Returns true if it was saved. */
 function saveBackup(tag, plan = state) {
   try {
     const key = BACKUP_PREFIX + (tag || todayStr());
-    if (!tag && localStorage.getItem(key)) return;     // daily copy already taken
+    if (!tag && localStorage.getItem(key)) return true;     // daily copy already taken
     localStorage.setItem(key, JSON.stringify(plan));
     pruneDailyBackups(7);
-  } catch (e) { /* storage full: backups are best-effort */ }
+    return true;
+  } catch (e) {
+    return false;                                            // storage full: backups are best-effort
+  }
+}
+
+/** A named backup you asked for. Returns true if it was saved. */
+function saveManualBackup(name) {
+  const stamp = new Date().toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const label = (String(name || '').trim().slice(0, 60) || 'backup') + ' · ' + stamp;
+  return saveBackup(MANUAL_BACKUP + label);
+}
+
+function deleteBackup(key) {
+  if (key.startsWith(BACKUP_PREFIX)) localStorage.removeItem(key);
 }
 
 function pruneDailyBackups(keep) {
@@ -274,7 +292,8 @@ function listBackups() {
     if (!key.startsWith(BACKUP_PREFIX)) continue;
     try {
       const plan = JSON.parse(localStorage.getItem(key));
-      out.push({ key, label: key.slice(BACKUP_PREFIX.length), lifters: (plan.lifters || []).length, savedAt: plan.savedAt });
+      const label = key.slice(BACKUP_PREFIX.length);
+      out.push({ key, label, manual: label.startsWith(MANUAL_BACKUP), lifters: (plan.lifters || []).length, savedAt: plan.savedAt });
     } catch (e) { /* skip unreadable */ }
   }
   return out.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));

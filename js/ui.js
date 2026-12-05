@@ -10,7 +10,7 @@
    and puts the cursor back where it was, so typing isn't interrupted.
    ===================================================================== */
 
-const TABS = [['lifters', 'Lifters'], ['meet', 'Meet & Flights'], ['timeline', 'Timeline'], ['data', 'Save / Load']];
+const TABS = [['lifters', 'Lifters'], ['meet', 'Meet & Flights'], ['timeline', 'Timeline'], ['data', 'Save / Load'], ['guide', 'Guide']];
 
 /** Message shown once at the top (e.g. "this plan was made by a newer version"). */
 let pageNotice = '';
@@ -148,7 +148,7 @@ function scopeObject(scope) {
 
 /* ---------- Rendering ---------- */
 
-const VIEWS = { lifters: () => viewLifters(), meet: () => viewMeet(), timeline: () => viewTimeline(), data: () => viewData() };
+const VIEWS = { lifters: () => viewLifters(), meet: () => viewMeet(), timeline: () => viewTimeline(), data: () => viewData(), guide: () => viewGuide() };
 
 /** Rebuild header, tabs and the current tab, keeping focus/cursor and open <details>. */
 function render() {

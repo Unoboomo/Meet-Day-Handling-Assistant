@@ -47,7 +47,7 @@ load in the order listed in `index.html`:
 | `js/csv.js` | Pasting lifters from a spreadsheet; CSV exports |
 | `js/events.js` | The combined list of warm-ups and attempts, and overlap detection |
 | `js/ui.js` | Form-field builders and `render()` |
-| `js/view-*.js` | One file per tab: Lifters, Meet & Flights, Timeline, Save / Load |
+| `js/view-*.js` | One file per tab: Lifters, Meet & Flights, Timeline, Save / Load, Guide |
 | `js/report.js` | The printable plan (PDF) |
 | `js/actions.js` | What every button does; typing in fields; offline copy |
 | `js/main.js` | Start-up |
@@ -70,7 +70,8 @@ the top of `js/storage.js`):
   fields are kept, so nothing is lost if an older copy of the app opens a newer plan.
 
 The app also keeps a daily backup (last 7 days) and one before every import, upgrade,
-example load or erase. You can restore or download them from *Save / Load*.
+example load or erase, and you can save named backups yourself (never removed automatically).
+Restore, download or delete them from *Save / Load*. There's a how-to in the app's **Guide** tab.
 
 ## Tests
 
@@ -80,6 +81,6 @@ python -m playwright install chromium
 python tests/run_tests.py
 ```
 
-The suite runs the real app in a headless browser (159 checks): the maths, every feature,
+The suite runs the real app in a headless browser (166 checks): the maths, every feature,
 upgrading old and damaged saved plans, offline mode and app updates. It uses
 `tests/mock-usapl-sheet.csv` instead of the live USAPL sheet. Run it after any change.

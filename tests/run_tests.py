@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (159 checks).
+Meet Day Handler: automated test suite (166 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -366,6 +366,27 @@ async def main():
     await pg.locator('[data-act=restoreBackup]').first.click(); await pg.wait_for_timeout(200)
     check('restore from backup works',await E(pg,"state.lifters[0].name")!='CHANGED AGAIN')
 
+    # ================= 7b. manual backups + guide =================
+    await pg.click('nav button:has-text("Save / Load")')
+    await pg.fill('#backupName','after weigh-ins'); await pg.click('[data-act=saveBackupNow]')
+    check('"Save backup now" keeps a named backup',await pg.locator('text=✓ Backup saved.').count()==1 and await pg.locator('.sched b:has-text("after weigh-ins")').count()==1)
+    await E(pg,"""()=>{for(let d=1;d<=10;d++)localStorage.setItem('meetHandler.snap.2025-01-'+String(d).padStart(2,'0'),JSON.stringify({lifters:[],savedAt:d}));pruneDailyBackups(7)}""")
+    check('named backups are never pruned (daily ones are)',await E(pg,"listBackups().filter(b=>b.manual).length")==1 and await E(pg,"Object.keys(localStorage).filter(k=>/snap\\.2025-01/.test(k)).length")<=7)
+    await E(pg,"()=>{state.lifters[0].name='CHANGED BEFORE RESTORE';savePlan();render()}")
+    await pg.click('nav button:has-text("Lifters")'); await pg.click('nav button:has-text("Save / Load")')
+    await pg.locator('tr:has(b:has-text("after weigh-ins")) [data-act=restoreBackup]').click(); await pg.wait_for_timeout(200)
+    check('restore a named backup',await E(pg,"state.lifters[0].name")!='CHANGED BEFORE RESTORE')
+    await pg.click('nav button:has-text("Save / Load")')
+    await pg.locator('tr:has(b:has-text("after weigh-ins")) [data-act=askConfirm]').click()
+    check('delete asks first',await pg.locator('tr:has(b:has-text("after weigh-ins")) .confirm').count()==1 and await E(pg,"listBackups().filter(b=>b.manual).length")==1)
+    await pg.locator('tr:has(b:has-text("after weigh-ins")) .confirm [data-act=deleteBackup]').click()
+    check('delete removes it',await E(pg,"listBackups().filter(b=>b.manual).length")==0)
+    await pg.click('nav button:has-text("Guide")')
+    check('Guide tab: 9 topics, first one open',await pg.locator('.guide-topic').count()==9 and await E(pg,"document.querySelector('.guide-topic').open"))
+    await pg.locator('.guide-topic summary:has-text("On meet day")').click(); await E(pg,"render()")
+    check('Guide: opened topics stay open',await E(pg,"[...document.querySelectorAll('.guide-topic')].find(d=>d.querySelector('summary').textContent.includes('On meet day')).open"))
+    await pg.click('nav button:has-text("Save / Load")')
+
     # ================= 8. CSV paste =================
     csv='name,sex,class,division,equipment,team_roster,session,flight,squat_pos,squat_rack,bench_rack,bench_safety,squat1,squat2,squat3,bench1,dead1\n"Smith, Jo",F,-63kg,Junior,raw,no,Session 1,A,2,9,4,2,100,105,"110-112.5",55,130\nExample Lifter 2,,,,,,,,,,,,,,,60,\n'
     await pg.fill('#csvIn',csv); await pg.click('[data-act=importPastedLifters]')
@@ -401,7 +422,7 @@ async def main():
     await pg.goto(f'file://{WORK}/offline.html'); await pg.wait_for_timeout(500)
     check('offline .html copy opens with the plan inside',await E(pg,"state.lifters.length")==3 and not errs,errs)
     html=open(str(WORK)+'/offline.html').read()
-    check('offline copy is self-contained (no external js/css)','src="js/' not in html and 'href="css/' not in html and html.count('<script')>=17)
+    check('offline copy is self-contained (no external js/css)','src="js/' not in html and 'href="css/' not in html and html.count('<script')>=18)
     await pg.click('nav button:has-text("Timeline")'); await pg.click('nav button:has-text("Save / Load")')
     async with pg.expect_download() as d: await pg.click('[data-act=downloadOfflineCopy]')
     dl=await d.value; await dl.save_as(str(WORK)+'/offline2.html')
@@ -470,7 +491,7 @@ async def main():
     await pg.wait_for_function("offlineStatus==='ready'",timeout=10000); await pg.reload(); await pg.wait_for_timeout(500)
     check('service worker controls the page',await E(pg,"!!navigator.serviceWorker.controller"))
     cached=await E(pg,"caches.open('mdh-v3').then(c=>c.keys()).then(k=>k.map(r=>new URL(r.url).pathname))")
-    check('service worker cached every app file',all(f'/{p}' in cached for p in ['css/styles.css','js/main.js','js/view-timeline.js','js/storage.js']),cached)
+    check('service worker cached every app file',all(f'/{p}' in cached for p in ['css/styles.css','js/main.js','js/view-timeline.js','js/storage.js','js/view-guide.js']),cached)
     await ctx.set_offline(True); await pg.reload(); await pg.wait_for_timeout(600)
     check('reload with no network: app + plan still there',await E(pg,"state.lifters.length")==2)
     await ctx.set_offline(False)
