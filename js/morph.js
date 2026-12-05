@@ -82,15 +82,17 @@ function morphNode(live, fresh) {
     if (live.getAttribute(name) !== value) live.setAttribute(name, value);
   }
 
+  // data-own: a box the app never fills (backup name, pasted CSV): always keep what was typed.
+  const own = live.hasAttribute('data-own');
   if (live.tagName === 'INPUT') {
-    if (!focused) {                                     // never touch what's being typed
+    if (!focused && !own) {                             // never touch what's being typed
       if (live.type === 'checkbox' || live.type === 'radio') live.checked = fresh.hasAttribute('checked');
       else if (live.value !== (fresh.getAttribute('value') ?? '')) live.value = fresh.getAttribute('value') ?? '';
     }
     return;
   }
   if (live.tagName === 'TEXTAREA') {
-    if (!focused && live.value !== fresh.value) live.value = fresh.value;
+    if (!focused && !own && live.value !== fresh.value) live.value = fresh.value;
     return;
   }
   morphChildren(live, fresh);

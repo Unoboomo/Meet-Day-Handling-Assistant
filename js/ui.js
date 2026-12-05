@@ -73,13 +73,14 @@ function checkControls(scope, key, todos, st) {
 
 /**
  * A card with a header that can be marked as checked.
- * options: { scope, key, title (HTML), todos, actions (HTML), cls, heading: 'h2'|'h3', body (HTML) }
+ * options: { scope, key, title (HTML), todos, actions (HTML), cls, heading: 'h2'|'h3', body (HTML),
+ *            keepActions: true to show the actions even when folded (e.g. Duplicate / Delete lifter) }
  */
-function checkableCard({ scope, key, title, todos = 0, actions = '', cls = '', heading = 'h2', body }) {
+function checkableCard({ scope, key, title, todos = 0, actions = '', cls = '', heading = 'h2', body, keepActions = false }) {
   const st = sectionState(scope, key, todos);
   return `<div class="card ${cls} ${st.done ? 'is-checked' : ''} ${st.collapsed ? 'is-collapsed' : ''}" data-section="${esc(key)}">
     <div class="card-h"><${heading}>${st.done ? '<span class="tick">✓</span> ' : ''}${title}</${heading}>
-      <div class="actions">${st.collapsed ? '' : actions}${checkControls(scope, key, todos, st)}</div></div>
+      <div class="actions">${st.collapsed && !keepActions ? '' : actions}${checkControls(scope, key, todos, st)}</div></div>
     ${st.collapsed ? '' : body}</div>`;
 }
 

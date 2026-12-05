@@ -37,7 +37,11 @@ function eventDuration(e) {
 function lifterStatus(lifter, events, now) {
   const mine = events.filter(e => e.lid === lifter.id);
   if (!mine.length) return { lifter, state: 'none' };
-  const current = mine.find(e => e.t <= now && now < e.t + eventDuration(e)) || null;
+  // If two things overlap (e.g. a squat attempt while bench stretching has started), the attempt
+  // matters most, then a warm-up set, then stretching.
+  const priority = { att: 3, wu: 2, stretch: 1 };
+  const current = mine.filter(e => e.t <= now && now < e.t + eventDuration(e))
+    .sort((a, b) => priority[b.kind] - priority[a.kind] || b.t - a.t)[0] || null;
   const next = mine.find(e => e.t > now && e !== current) || null;
   // inside a lift "block": from its first event (stretching / warm-up) to the end of its last attempt
   const lift = LIFTS.find(L => {
@@ -73,6 +77,8 @@ function viewNow() {
     ${!isMeetDay() && !nowPreview ? `<p class="hint" style="flex-basis:100%;margin:0">It isn't the meet date${state.meet.date ? ` (${esc(state.meet.date)})` : ''}, so nothing is happening yet. Use <b>Preview a time</b> to see what this screen will show on the day.</p>` : ''}
   </div>`;
 
+  if (!isMeetDay() && !nowPreview) return header + dayOverview(events);
+
   const cards = active.length
     ? `<div class="now-grid">${active.map(s => nowCard(s, now)).join('')}</div>`
     : `<div class="card empty">${state.lifters.length ? `None of your lifters has anything in the next ${UP_SOON_MIN} minutes.` : 'No lifters yet.'}</div>`;
@@ -82,6 +88,15 @@ function viewNow() {
   const doneList = done.length ? `<p class="hint">Finished: ${done.map(s => esc(s.lifter.name)).join(', ')}</p>` : '';
   const missingList = missing.length ? `<p class="hint">No times yet (check flight / session start): ${missing.map(s => esc(s.lifter.name)).join(', ')}</p>` : '';
   return header + cards + laterList + doneList + missingList;
+}
+
+/** Not the meet date and no preview: just when each lifter's day starts (no countdowns, no "now"). */
+function dayOverview(events) {
+  const rows = state.lifters.map(l => {
+    const first = events.find(e => e.lid === l.id);
+    return `<div class="now-later"><b>${esc(l.name)}</b> · ${first ? `starts ${formatTime(first.t)} with ${eventLabel(first).toLowerCase()}` : 'no times yet (check flight / session start)'}</div>`;
+  }).join('');
+  return state.lifters.length ? `<div class="card"><h3 style="margin-bottom:6px">On the day</h3>${rows}</div>` : '<div class="card empty">No lifters yet.</div>';
 }
 
 /** One big card: NOW (what they're doing) and NEXT (with countdown). */

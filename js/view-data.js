@@ -62,7 +62,7 @@ function pasteLiftersCard() {
     <p class="hint">Copy rows from Google Sheets or Excel, including a header row, and paste below. Lifters are matched by name and updated; new names are added. Blank cells are left alone; ranges like <code>200-205</code> work. Only <code>name</code> is required. Columns:</p>
     <p><code style="font-size:12px;word-break:break-all">${LIFTER_CSV_COLUMNS.join(', ')}</code></p>
     <p class="hint">sex = M/F · class = e.g. 82.5 or 140+ · division = Open, Junior, Teen 3, Master 1… · team_roster = yes/no · squat_rack / bench_rack / bench_safety = rack heights as you'd write them · leave the two total columns blank to use the USAPL sheet.</p>
-    <textarea id="csvIn" placeholder="${esc(example)}"></textarea>
+    <textarea id="csvIn" data-own placeholder="${esc(example)}"></textarea>
     <div class="row" style="margin-top:10px;margin-bottom:0">
       ${button('Import rows', 'importPastedLifters', {}, 'btn pri')}${button('Download current lifters as CSV', 'downloadLiftersCSV')}
       <span id="csvMsg" class="hint"></span></div></div>`;
@@ -78,7 +78,7 @@ function backupsCard() {
   return `<div class="card"><h2>Backups on this device</h2>
     <div class="row save-backup">
       <label style="flex:1;min-width:200px">Name (optional)
-        <input type="text" id="backupName" placeholder="e.g. after weigh-ins" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <input type="text" id="backupName" data-own placeholder="e.g. after weigh-ins" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       ${button('Save backup now', 'saveBackupNow', {}, 'btn pri')}
       <span id="backupMsg" class="hint">${esc(backupMessage)}</span>
     </div>

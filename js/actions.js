@@ -43,6 +43,8 @@ const ACTIONS = {
     const copy = clone(currentLifter());
     copy.id = uid();
     copy.name += ' (copy)';
+    copy.results = newResults();     // meet-day results and "checked" marks belong to the original
+    copy.checked = {};
     state.lifters.push(copy);
     state.ui.sel = copy.id;
   },
@@ -99,6 +101,7 @@ const ACTIONS = {
   deleteSession(b) {
     if (!confirm('Delete this session? Its lifters move to the first remaining session.')) return false;
     state.sessions = state.sessions.filter(s => s.id !== b.dataset.sid);
+    if (state.ui.tlSession === b.dataset.sid) state.ui.tlSession = 'all';   // don't leave the Timeline filtered to nothing
     const first = state.sessions[0];
     for (const l of state.lifters) {
       if (!state.sessions.some(s => s.id === l.sessionId)) { l.sessionId = first.id; l.flight = first.flights[0].name; }
@@ -150,7 +153,7 @@ const ACTIONS = {
   refreshQualifying() { refreshQualifying(true); render(); return false; },
 
   /* ----- printing & files ----- */
-  printPage() { window.print(); return false; },
+  printPage() { document.body.classList.remove('printing'); window.print(); return false; },   // the page itself, not a plan
   printPlan() { printPlan('full'); return false; },
   printPreMeetPlan() { printPlan('premeet'); return false; },
   downloadOfflineCopy() { downloadOfflineCopy(); return false; },
@@ -163,6 +166,7 @@ const ACTIONS = {
       document.getElementById('csvMsg').textContent = 'No rows found (need a header row with a "name" column).';
       return false;
     }
+    document.getElementById('csvIn').value = '';
     savePlan(); render();
     document.getElementById('csvMsg').textContent = `Imported ${n} row${n === 1 ? '' : 's'}.`;
     return false;
@@ -178,6 +182,7 @@ const ACTIONS = {
   saveBackupNow() {
     const input = document.getElementById('backupName');
     const ok = saveManualBackup(input?.value);
+    if (ok && input) input.value = '';
     backupMessage = ok ? '✓ Backup saved.' : '⚠ Could not save: this browser\'s storage is full. Delete old backups or export a file instead.';
     return renderOnly();
   },
@@ -255,14 +260,19 @@ async function loadSiteData() {
   replacePlan(raw, 'data.json from this site');
 }
 
-/** Fill the hidden print area with the full plan and open the print dialog. */
-/** kind: 'full' (everything) or 'premeet' (before weigh-ins: no times, order or rack heights). */
+/**
+ * Fill the hidden print area with a plan and open the print dialog.
+ * kind: 'full' (everything) or 'premeet' (before weigh-ins: no times, order or rack heights).
+ * The "printing" class only matters when printing (see the @media print rules), so it is
+ * left on until the dialog closes. Some phones (iPhone) open the dialog without pausing the
+ * page, so removing it on a timer could print the app screen instead of the plan.
+ */
 function printPlan(kind = 'full') {
   document.getElementById('printArea').innerHTML = kind === 'premeet' ? preMeetReportHTML() : reportHTML();
   document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
-  setTimeout(() => { window.print(); setTimeout(done, 500); }, 50);
+  setTimeout(() => window.print(), 50);
 }
 
 /* ---------- Offline copy: one self-contained .html with the plan inside ----------

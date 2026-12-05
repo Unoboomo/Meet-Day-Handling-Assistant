@@ -62,7 +62,7 @@ function lifterInfoCard(l) {
     </div>
     <label style="margin-top:12px">Notes ${field('lifter', 'notes', l.notes, { mode: 'text', placeholder: 'cues, gear, anything else…' })}</label>`;
   return checkableCard({
-    scope: 'lifter', key: 'info', title: 'Lifter', body,
+    scope: 'lifter', key: 'info', title: 'Lifter', body, keepActions: true,
     todos: countTodos({ name: l.name, notes: l.notes, division: l.division, flight: l.flight, cls: l.cls }),
     actions: button('Duplicate', 'duplicateLifter', {}, 'btn sm') + button('Delete', 'deleteLifter', {}, 'btn sm danger'),
   });

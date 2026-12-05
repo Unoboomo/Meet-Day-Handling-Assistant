@@ -66,7 +66,9 @@ function eventKey(e) {
 }
 
 function findEvent(key) {
-  return allEvents('all').find(e => eventKey(e) === key) || null;
+  const events = allEvents('all');
+  findOverlaps(events);              // so the popup can show the overlap warning
+  return events.find(e => eventKey(e) === key) || null;
 }
 
 /** Rack heights for a lift as plain text: "rack 12", "rack 6 · safeties 3", or '' (none / deadlift). */

@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (197 checks).
+Meet Day Handler: automated test suite (209 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -414,6 +414,57 @@ async def main():
     await pg.locator('.popup [data-act=openLifterFromPopup]').click()
     check('"Open lifter" goes to that lifter',await E(pg,"state.ui.tab")=='lifters' and await pg.locator('.popup').count()==0)
     check('no JS errors (Now / popup)',not errs,errs)
+
+    # ================= 6d. regression tests for the bug sweep =================
+    await pg.click('nav button:has-text("Save / Load")'); await pg.click('[data-act=loadExample]')
+    # printing: Timeline "Print" must not print a leftover plan
+    await E(pg,"()=>{document.body.classList.add('printing');window.print=()=>{};}")
+    await pg.click('nav button:has-text("Timeline")'); await pg.click('[data-act=printPage]')
+    check('Timeline "Print" clears a leftover plan printout',await E(pg,"!document.body.classList.contains('printing')"))
+    await E(pg,"printPlan('premeet')"); await pg.wait_for_timeout(120)
+    check('plan printout stays in print mode until the print dialog closes',await E(pg,"document.body.classList.contains('printing')"))
+    await E(pg,"window.dispatchEvent(new Event('afterprint'))")
+    check('...and leaves print mode afterwards',await E(pg,"!document.body.classList.contains('printing')"))
+    # popup shows overlaps
+    await E(pg,"()=>{state.lifters[1].flight='A';state.lifters[1].pos.squat='5';state.lifters[1].warmups.squat=clone(state.lifters[0].warmups.squat);state.meet.conflictMin='2';savePlan();render()}")
+    k=await E(pg,"(()=>{const ev=allEvents('all');findOverlaps(ev);const e=ev.find(x=>x.overlap);return e?eventKey(e):null})()")
+    await E(pg,f"()=>{{openEventKey={json.dumps(k)};render()}}")
+    check('popup shows the overlap warning',k is not None and await pg.locator('.popup:has-text("overlaps with another lifter")').count()==1)
+    await pg.keyboard.press('Escape')
+    # Now tab: attempt beats stretching when they overlap
+    r=await E(pg,"""()=>{const l=state.lifters[0];const at=attemptTimes(l).squat[0];
+       const fake=[{lid:l.id,L:'bench',kind:'stretch',t:at-5,minutes:20,notes:''},{lid:l.id,L:'squat',kind:'att',n:0,t:at,r:null,res:''}];
+       return lifterStatus(l,fake,at+0.5).current.kind}""")
+    check('Now: an attempt on the platform wins over stretching that overlaps it',r=='att',r)
+    # Now tab on a non-meet day without preview: no fake live status
+    await E(pg,"()=>{state.meet.date='2000-01-01';nowPreview='';savePlan()}")
+    await pg.click('nav button:has-text("Now")')
+    check('Now: not the meet date → no live cards, just when each lifter starts',await pg.locator('.now-card').count()==0 and await pg.locator('.now-later:has-text("starts")').count()==2)
+    await E(pg,"()=>{state.meet.date=todayStr();savePlan()}")
+    # deleting the session the Timeline is filtered to
+    await pg.click('nav button:has-text("Meet")'); await pg.click('[data-act=addSession]')
+    sid=await E(pg,"state.sessions[1].id")
+    await E(pg,f"()=>{{state.ui.tlSession={json.dumps(sid)};savePlan()}}")
+    await pg.click('nav button:has-text("Meet")')
+    await pg.locator(f'[data-act=deleteSession][data-sid="{sid}"]').click()
+    check('deleting the session the Timeline shows resets it to all sessions',await E(pg,"state.ui.tlSession")=='all')
+    # boxes the app never fills keep what you typed through a re-render
+    await pg.click('nav button:has-text("Save / Load")')
+    await pg.fill('#backupName','half typed'); await pg.fill('#csvIn','name\nSomeone'); await E(pg,"document.activeElement.blur();render()")
+    check('typed backup name and pasted CSV survive a page refresh',await pg.input_value('#backupName')=='half typed' and await pg.input_value('#csvIn')=='name\nSomeone')
+    await pg.click('[data-act=saveBackupNow]')
+    check('...and the name box clears after saving',await pg.input_value('#backupName')=='')
+    await pg.fill('#csvIn','')
+    # duplicate: fresh meet day
+    await pg.click('nav button:has-text("Lifters")')
+    await pg.click('[data-act=markResult][data-l=squat][data-n="0"][data-v=good]'); await E(pg,"()=>{currentLifter().checked.attempts=true;savePlan();render()}")
+    await E(pg,"()=>{currentLifter().checked.info=true;savePlan();render()}")
+    check('Duplicate / Delete stay visible when the Lifter card is checked',await pg.locator('.card[data-section="info"].is-collapsed [data-act=duplicateLifter]').count()==1)
+    await E(pg,"()=>{currentLifter().checked.info=true;savePlan();render()}")
+    await pg.click('[data-act=duplicateLifter]')
+    check('duplicating a lifter does not copy their results or checked marks',await E(pg,"currentLifter().name.endsWith('(copy)') && !currentLifter().results.squat[0].res && Object.keys(currentLifter().checked).length===0"))
+    check('no JS errors (bug-sweep checks)',not errs,errs)
+    await E(pg,"()=>{listBackups().filter(b=>b.manual).forEach(b=>deleteBackup(b.key));keepQualifyingCache(examplePlan());state.ui.tab='lifters';savePlan();render()}")   # clean slate for later tests
 
     # ================= 7. export / import round trip =================
     await pg.click('nav button:has-text("Save / Load")')

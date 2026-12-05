@@ -147,6 +147,7 @@ function normalizePlan(plan) {
 
   plan.qt = isObject(plan.qt) ? plan.qt : {};
   plan.ui = normalizeUi(plan.ui, d.ui, plan.lifters);
+  fixUiSessions(plan);
   return plan;
 }
 
@@ -224,6 +225,11 @@ function normalizeUi(ui, defaults, lifters) {
   out.liveSet = isObject(out.liveSet) ? out.liveSet : {};
   if (!lifters.some(l => l.id === out.sel)) out.sel = lifters[0]?.id || null;
   return out;
+}
+
+/** After sessions are known: a Timeline filter pointing at a deleted session shows everything instead. */
+function fixUiSessions(plan) {
+  if (plan.ui.tlSession !== 'all' && !plan.sessions.some(s => s.id === plan.ui.tlSession)) plan.ui.tlSession = 'all';
 }
 
 /** Migrate + normalize in one go. Returns { plan, note } (plan null if not a plan). */
