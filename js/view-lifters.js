@@ -237,6 +237,7 @@ function warmupCard(l, L, times) {
       <div class="hint" style="padding-bottom:7px">Base: <b>${calc.base != null ? formatWeight(calc.base) + ' ' + unit : '—'}</b>${otherUnitHTML(calc.base)}
         ${calc.opener != null ? ` · Opener at <b>~${formatTime(calc.opener)}</b>` : ''}</div>
     </div>
+    ${stretchRow(l, L, calc)}
     <div class="tw"><table class="wut"><thead><tr>
       <th>#</th><th>% of base</th><th>or fixed</th><th>Reps</th>
       <th title="Start of this set to start of the next set. On the last set: time from final warm-up to the opener.">Rest → next (min)</th>
@@ -248,6 +249,18 @@ function warmupCard(l, L, times) {
       <span class="hint">“or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit};
         plates are per side on a ${formatWeight(barWeight())} ${unit} bar${warmupCollars() ? ` with ${formatWeight(collarWeight())} ${unit} collars` : ', no collars'}. Opener plates always include collars (platform).</span>
     </div></div>`;
+}
+
+/** Stretching / mobility before the first warm-up set: minutes + notes, and when to start. */
+function stretchRow(l, L, calc) {
+  const plan = l.warmups[L];
+  const ideas = { squat: 'e.g. hips, ankles, adductors, banded t-spine', bench: 'e.g. pecs, lats, band pull-aparts, wrists', dead: 'e.g. hamstrings, hips, glute activation' }[L];
+  const when = calc.stretch ? `Start at <b>~${formatTime(calc.stretch.time)}</b>` : (toNumber(plan.stretchMin) > 0 ? '' : 'No stretching block');
+  return `<div class="stretch-row">
+    <label style="max-width:150px">Stretching before set 1 (min) ${field('lifter', `warmups.${L}.stretchMin`, plan.stretchMin, { mode: 'numeric' })}</label>
+    <label style="flex:1;min-width:220px">Stretching / mobility notes ${field('lifter', `warmups.${L}.stretchNotes`, plan.stretchNotes, { mode: 'text', placeholder: ideas })}</label>
+    <div class="hint" style="padding-bottom:9px">${when}</div>
+  </div>`;
 }
 
 /** "Copy to this lifter's other lifts" and "Apply to all lifters", each with an on-page confirmation. */

@@ -191,6 +191,7 @@ function warmupSetWeight(set, base) {
 /**
  * Warm-up sets with weights and clock times, counted backwards from the opener:
  * each set's "rest" is the time from that set to the next (the last one: to the opener).
+ * Also returns `stretch` (start time of the stretching block before the first set) or null.
  */
 function computeWarmups(lifter, lift, times = attemptTimes(lifter)) {
   const base = warmupBase(lifter, lift);
@@ -215,5 +216,11 @@ function computeWarmups(lifter, lift, times = attemptTimes(lifter)) {
       sets[i].attemptsBefore = Math.round((opener - t) / pace);
     }
   }
-  return { base, sets, opener };
+  // Stretching / mobility block, ending when the first warm-up set starts.
+  const minutes = toNumber(lifter.warmups[lift].stretchMin) || 0;
+  const firstSet = sets.length ? sets[0].time : opener;
+  const stretch = minutes > 0 && firstSet != null
+    ? { minutes, time: firstSet - minutes, minutesBefore: opener - (firstSet - minutes), attemptsBefore: Math.round((opener - (firstSet - minutes)) / pace), notes: lifter.warmups[lift].stretchNotes }
+    : null;
+  return { base, sets, opener, stretch };
 }

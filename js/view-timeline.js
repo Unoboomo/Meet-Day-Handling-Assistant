@@ -139,7 +139,7 @@ function nowBarHTML() {
   const upcoming = timelineEvents.filter(e => e.t >= now - 0.25).slice(0, 4);
   const cards = upcoming.length
     ? upcoming.map(e => `<div class="ev lift-${e.L}"><div class="cd">${formatCountdown(e.t - now)}</div>
-        <div class="lb"><b>${esc(e.name)}</b> · ${eventLabel(e)}${eventRackHTML(e)}<br>${eventWeightHTML(e)} · ${formatTime(e.t)}</div></div>`).join('')
+        <div class="lb"><b>${esc(e.name)}</b> · ${eventLabel(e)}${eventNoteHTML(e)}<br>${eventWeightHTML(e)} · ${formatTime(e.t)}</div></div>`).join('')
     : '<div>Nothing left on the schedule.</div>';
   const clock = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   return `<div><div class="hint" style="color:#a1a1aa">Now</div><div class="clock">${clock}</div></div><div class="nx">${cards}</div>`;
@@ -184,6 +184,7 @@ function chartCard(events) {
     <div class="legend"><span><i style="border:2px solid #888;background:#fff"></i>warm-up set</span>
       <span><i style="background:#888;border-radius:3px"></i>attempt (1/2/3)</span>
       <span><i style="background:var(--sq)"></i>Squat</span><span><i style="background:var(--bp)"></i>Bench</span><span><i style="background:var(--dl)"></i>Deadlift</span>
+      <span><i style="background:repeating-linear-gradient(45deg,#bbb 0 3px,#eee 3px 6px);border-radius:2px"></i>stretching</span>
       <span><i style="box-shadow:0 0 0 3px #fbbf24;background:#fff"></i>overlap</span></div></div>`;
 }
 
@@ -194,14 +195,17 @@ function chartRow(lifter, events, x) {
     const width = Math.max(4, x(ev[ev.length - 1].t) - x(ev[0].t));
     return `<div class="g-band lift-${L}" style="left:${x(ev[0].t)}px;width:${width}px"></div>`;
   }).join('');
-  const marks = events.map(e => {
+  const stretches = events.filter(e => e.kind === 'stretch').map(e =>
+    `<div class="g-stretch lift-${e.L}" style="left:${x(e.t)}px;width:${Math.max(4, e.minutes * CHART.pxPerMinute)}px"
+      title="${esc(`${lifter.name} · ${eventLabel(e)}${e.notes ? ' · ' + e.notes : ''} · ${formatTime(e.t)}`)}"></div>`).join('');
+  const marks = events.filter(e => e.kind !== 'stretch').map(e => {
     const tip = esc(`${lifter.name} · ${eventLabel(e)}${e.rack ? ' · ' + e.rack : ''} · ${eventWeightText(e)} · ${formatTime(e.t)}`);
     const cls = `lift-${e.L} ${e.overlap ? 'g-cf' : ''}`;
     return e.kind === 'att'
       ? `<div class="g-at ${cls}" style="left:${x(e.t)}px" title="${tip}">${e.n + 1}</div>`
       : `<div class="g-wu ${cls}" style="left:${x(e.t)}px" title="${tip}"></div>`;
   }).join('');
-  return `<div class="g-row"><div class="g-lab">${esc(lifter.name)}<span>${esc(sessionOf(lifter).name)} · ${esc(lifter.flight)}</span></div>${bands}${marks}</div>`;
+  return `<div class="g-row"><div class="g-lab">${esc(lifter.name)}<span>${esc(sessionOf(lifter).name)} · ${esc(lifter.flight)}</span></div>${bands}${stretches}${marks}</div>`;
 }
 
 /* ---------- Run sheet ---------- */
@@ -210,14 +214,14 @@ function runSheetCard(events) {
   const meetDay = isMeetDay(), now = nowMinutes();
   let nextMarked = false;
   const rows = events.map(e => {
-    const classes = [e.kind === 'att' ? 'att' : '', e.overlap ? 'cf' : ''];
+    const classes = [e.kind === 'att' ? 'att' : '', e.kind === 'stretch' ? 'stretch' : '', e.overlap ? 'cf' : ''];
     if (meetDay) {
       if (e.t < now - 0.25) classes.push('past');
       else if (!nextMarked) { classes.push('next'); nextMarked = true; }
     }
-    const before = e.kind === 'wu' ? `≈${e.attemptsBefore} att · ${Math.round(e.minutesBefore)} min` : '';
+    const before = e.kind !== 'att' ? `≈${e.attemptsBefore} att · ${Math.round(e.minutesBefore)} min` : '';
     return `<tr class="${classes.join(' ')}"><td>${formatTime(e.t)}</td><td><span class="tag lift-${e.L}">${esc(e.name)}</span></td>
-      <td>${eventLabel(e)}${eventRackHTML(e)}</td><td>${eventWeightHTML(e)}</td><td class="hint">${eventPlates(e)}</td><td class="hint">${before}</td></tr>`;
+      <td>${eventLabel(e)}${eventNoteHTML(e)}</td><td>${eventWeightHTML(e)}</td><td class="hint">${eventPlates(e)}</td><td class="hint">${before}</td></tr>`;
   }).join('');
   return `<div class="card"><h2>Run sheet</h2><div class="tw"><table class="evt">
     <thead><tr><th>Time</th><th>Lifter</th><th>Event</th><th>Weight</th><th>Plates / side</th><th>Before opener</th></tr></thead>

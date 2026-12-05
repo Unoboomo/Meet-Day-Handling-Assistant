@@ -50,6 +50,16 @@ function defaultWarmupSets(lift) {
     ({ pct: String(pct), fixed, reps: String(reps), rest: String(rest) }));
 }
 
+/** A lift's warm-up plan: what the % are based on, stretching before the first set, and the sets. */
+function defaultWarmup(lift) {
+  return {
+    base: lift, custom: '', basis: 'low',
+    stretchMin: '10',      // minutes of stretching / mobility before the first warm-up set ('' or 0 = none)
+    stretchNotes: '',      // what to do, e.g. "hip flexors, ankles, banded t-spine"
+    sets: defaultWarmupSets(lift),
+  };
+}
+
 function emptyLive() {
   return { squat: { taps: [] }, bench: { taps: [] }, dead: { taps: [] } };
 }
@@ -78,7 +88,7 @@ function newLifter(session = state?.sessions?.[0]) {
     results: newResults(),                                               // meet day: {res: ''|'good'|'miss', w: taken}
     quals: { collegiate: '', rawNats: '' },                              // manual overrides of qualifying totals
     warmups: Object.fromEntries(LIFTS.map(L =>
-      [L, { base: L, custom: '', basis: 'low', sets: defaultWarmupSets(L) }])),
+      [L, defaultWarmup(L)])),
   };
 }
 
@@ -180,13 +190,15 @@ function normalizeLifter(l, sessions) {
 }
 
 function normalizeWarmup(w, lift) {
-  const base = { base: lift, custom: '', basis: 'low', sets: defaultWarmupSets(lift) };
+  const base = defaultWarmup(lift);
   if (!isObject(w)) return base;
   return {
     ...base, ...w,
     base: ['squat', 'bench', 'dead', 'custom'].includes(w.base) ? w.base : lift,
     basis: ['low', 'mid', 'high'].includes(w.basis) ? w.basis : 'low',
     custom: toStr(w.custom),
+    stretchMin: toStr(w.stretchMin, base.stretchMin),
+    stretchNotes: toStr(w.stretchNotes),
     sets: Array.isArray(w.sets)
       ? w.sets.filter(isObject).map(s => ({ ...s, pct: toStr(s.pct), fixed: toStr(s.fixed), reps: toStr(s.reps, '1'), rest: toStr(s.rest, '3') }))
       : base.sets,

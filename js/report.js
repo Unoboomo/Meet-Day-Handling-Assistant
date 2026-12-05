@@ -62,7 +62,10 @@ function reportTotals(l) {
 function reportWarmups(l, L, times) {
   const calc = computeWarmups(l, L, times);
   const opener = attemptWeight(l, L, 0);
-  const rows = calc.sets.map((s, i) => `<tr><td>${i + 1}</td>
+  const stretchRow = calc.stretch ? `<tr><td>–</td><td colspan="2"><b>Stretching / mobility · ${formatWeight(calc.stretch.minutes)} min</b>
+    ${calc.stretch.notes ? `<span class="hint">${esc(calc.stretch.notes)}</span>` : ''}</td><td>${formatTime(calc.stretch.time)}</td>
+    <td class="hint">≈${calc.stretch.attemptsBefore} att · ${Math.round(calc.stretch.minutesBefore)} min</td></tr>` : '';
+  const rows = stretchRow + calc.sets.map((s, i) => `<tr><td>${i + 1}</td>
     <td><b>${formatWeight(s.weight)} × ${esc(s.reps)}</b>${otherUnitHTML(s.weight)}</td>
     <td>${platesPerSide(s.weight)}</td><td>${formatTime(s.time)}</td>
     <td class="hint">${s.attemptsBefore != null ? `≈${s.attemptsBefore} att · ${Math.round(s.minutesBefore)} min` : ''}</td></tr>`).join('');
@@ -75,8 +78,8 @@ function reportWarmups(l, L, times) {
 
 function reportRunSheet() {
   const rows = allEvents('all').map(e => `<tr${e.kind === 'att' ? ' style="font-weight:700"' : ''}>
-    <td>${formatTime(e.t)}</td><td>${esc(e.name)}</td><td>${eventLabel(e)}${eventRackHTML(e)}</td><td>${eventWeightHTML(e)}</td>
-    <td>${eventPlates(e)}</td><td>${e.kind === 'wu' ? `≈${e.attemptsBefore} att` : ''}</td></tr>`).join('');
+    <td>${formatTime(e.t)}</td><td>${esc(e.name)}</td><td>${eventLabel(e)}${eventNoteHTML(e)}</td><td>${eventWeightHTML(e)}</td>
+    <td>${eventPlates(e)}</td><td>${e.kind !== 'att' ? `≈${e.attemptsBefore} att` : ''}</td></tr>`).join('');
   return `<div class="pb"><h2>Run sheet (all lifters)</h2>
     <table><thead><tr><th>Time</th><th>Lifter</th><th>Event</th><th>Weight</th><th>Plates/side</th><th>Before opener</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }

@@ -145,6 +145,7 @@ tr.live-row { background: #fefce8; }
 .wut input { width: 72px; }
 .wut td.cw { font-weight: 700; white-space: nowrap; }
 .wut .opener td { background: var(--soft); font-weight: 700; }
+.stretch-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; padding: 10px; background: var(--soft); border-radius: 8px; }
 
 /* ---------- Live tracking card ---------- */
 .live { border: 2px solid #18181b; }
@@ -173,6 +174,8 @@ tr.live-row { background: #fefce8; }
            padding: 8px 10px; font-weight: 700; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .g-lab span { display: block; font-weight: 400; font-size: 11px; color: var(--mute); }
 .g-band  { position: absolute; top: 18px; height: 16px; border-radius: 8px; background: var(--c); opacity: .14; }
+.g-stretch { position: absolute; top: 20px; height: 12px; border-radius: 3px; opacity: .55;
+           background: repeating-linear-gradient(45deg, var(--c) 0 3px, #fff 3px 6px); }
 .g-wu    { position: absolute; top: 21px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fff; border: 2px solid var(--c); z-index: 1; }
 .g-at    { position: absolute; top: 16px; width: 20px; height: 20px; margin-left: -10px; border-radius: 4px; background: var(--c); color: #fff;
            font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 2; }
@@ -185,6 +188,7 @@ tr.live-row { background: #fefce8; }
 .evt tr.att td  { font-weight: 700; }
 .evt tr.past td { opacity: .4; }
 .evt tr.next td { background: #fef9c3; }
+.evt tr.stretch td { font-style: italic; }
 .evt tr.cf td:first-child::before { content: "⚠ "; color: var(--warn); }
 
 /* ---------- Printable plan (PDF) ---------- */

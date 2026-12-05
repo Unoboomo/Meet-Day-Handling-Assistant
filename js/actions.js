@@ -49,7 +49,7 @@ const ACTIONS = {
   removeWarmupSet(b) { currentLifter().warmups[b.dataset.l].sets.splice(+b.dataset.i, 1); },
   resetWarmups(b) {
     const L = b.dataset.l;
-    currentLifter().warmups[L] = { base: L, custom: '', basis: 'low', sets: defaultWarmupSets(L) };
+    currentLifter().warmups[L] = defaultWarmup(L);
   },
   /** Copy this lifter's warm-up for one lift to the same lift of every other lifter (asked first, on the page). */
   applyWarmupsToAll(b) {
@@ -57,7 +57,7 @@ const ACTIONS = {
     for (const l of state.lifters) {
       if (l === source) continue;
       const base = source.warmups[L].base === 'custom' ? L : source.warmups[L].base;   // custom weights are personal
-      l.warmups[L] = { ...clone(source.warmups[L]), base, custom: '' };
+      l.warmups[L] = { ...clone(source.warmups[L]), base, custom: '', stretchNotes: l.warmups[L].stretchNotes };   // their own notes stay
     }
   },
   /** Copy this lifter's warm-up for one lift to their other two lifts (each based on its own opener). */
@@ -65,7 +65,8 @@ const ACTIONS = {
     const from = b.dataset.l, lifter = currentLifter();
     for (const L of LIFTS) {
       if (L === from) continue;
-      lifter.warmups[L] = { ...clone(lifter.warmups[from]), base: L, custom: '', basis: lifter.warmups[from].basis };
+      // sets + stretching time copy over; stretching notes stay per lift (hips for squat, shoulders for bench…)
+      lifter.warmups[L] = { ...clone(lifter.warmups[from]), base: L, custom: '', basis: lifter.warmups[from].basis, stretchNotes: lifter.warmups[L].stretchNotes };
     }
   },
 

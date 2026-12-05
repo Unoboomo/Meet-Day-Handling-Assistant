@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (125 checks).
+Meet Day Handler: automated test suite (136 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -185,6 +185,29 @@ async def main():
     check('PDF shows rack heights',('Rack heights' in await E(pg,"reportHTML()")) and ('rack 6 out' in await E(pg,"reportHTML()")))
     await pg.click('nav button:has-text("Lifters")')
 
+    # ----- stretching / mobility block -----
+    st=await E(pg,"""()=>{const l=currentLifter();const c=computeWarmups(l,'squat');return {gap:c.sets[0].time-c.stretch.time,first:c.sets[0].time,min:c.stretch.minutes,
+       ev:allEvents().filter(e=>e.lid===l.id&&e.kind==='stretch').map(e=>e.L)}}""")
+    check('stretching: 10 min block by default, ending at the first warm-up set',st['gap']==10 and st['min']==10,st)
+    check('stretching: one timeline event per lift',st['ev']==['squat','bench','dead'],st['ev'])
+    check('stretching: notes box suggests lift-specific ideas',('hips' in await pg.locator('[data-k="warmups.squat.stretchNotes"]').get_attribute('placeholder')) and ('pecs' in await pg.locator('[data-k="warmups.bench.stretchNotes"]').get_attribute('placeholder')))
+    await pg.fill('[data-k="warmups.squat.stretchMin"]','15'); await pg.fill('[data-k="warmups.squat.stretchNotes"]','90/90 hips, <b>ankles</b>')
+    check('stretching: changing minutes moves the start',await E(pg,"(c=>c.sets[0].time-c.stretch.time)(computeWarmups(currentLifter(),'squat'))")==15)
+    await pg.click('nav button:has-text("Timeline")')
+    check('stretching: run sheet shows it with the notes (escaped)',await pg.locator('.evt tr.stretch:has-text("start stretching / mobility (15 min)")').count()>=1 and await pg.locator('.evt tr.stretch b').count()==0
+          and await pg.locator('.evt tr.stretch:has-text("<b>ankles</b>")').count()==1)
+    check('stretching: shown on the chart',await pg.locator('.g-stretch').count()>=3)
+    check('stretching: never counted as an overlap',await E(pg,"findOverlaps(allEvents()).every(([a,b])=>a.kind!=='stretch'&&b.kind!=='stretch')"))
+    check('stretching: in the PDF',('Stretching / mobility · 15 min' in await E(pg,"reportHTML()")))
+    await pg.click('nav button:has-text("Lifters")')
+    await pg.fill('[data-k="warmups.bench.stretchNotes"]','bench notes')
+    await pg.click('[data-act=askConfirm][data-key^="lifts:"][data-key$=":squat"]'); await pg.click('.confirm [data-act=copyWarmupToOtherLifts]')
+    r=await E(pg,"()=>{const w=currentLifter().warmups;return [w.bench.stretchMin,w.bench.stretchNotes,w.dead.stretchMin]}")
+    check('copy to other lifts: stretching time copies, each lift keeps its own notes',r==['15','bench notes','15'],r)
+    await pg.fill('[data-k="warmups.dead.stretchMin"]','0')
+    check('stretching set to 0 removes the block',await E(pg,"computeWarmups(currentLifter(),'dead').stretch")is None and await E(pg,"allEvents().some(e=>e.lid===currentLifter().id&&e.L==='dead'&&e.kind==='stretch')")==False)
+    await pg.click('[data-act=resetWarmups][data-l=squat]'); await pg.click('[data-act=resetWarmups][data-l=bench]'); await pg.click('[data-act=resetWarmups][data-l=dead]')
+
     # ================= 4. results & projection =================
     for sel in ['[data-act=markResult][data-l=squat][data-n="0"][data-v=good]','[data-act=markResult][data-l=squat][data-n="1"][data-v=miss]','[data-act=markResult][data-l=squat][data-n="2"][data-v=good]']: await pg.click(sel)
     check('good on a range attempt w/o weight warns',await pg.locator('text=enter weight taken').count()==1)
@@ -338,6 +361,7 @@ async def main():
     check('old free-text class "83kg" kept as 83',r['cls']=='83')
     check('new fields filled in (results, live)',r['res']==3 and r['live']==['squat','bench','dead'])
     check('old plan gets collars=off',await E(pg,"state.meet.collars")==False)
+    check('old plan gets 10 min stretching and keeps its custom sets',await E(pg,"[state.lifters[0].warmups.squat.stretchMin,state.lifters[0].warmups.squat.sets.length].join()")=='10,2')
     check('old plan gets empty rack heights',await E(pg,"JSON.stringify(state.lifters[0].rack)")=='{"squat":"","bench":"","benchSafety":""}')
     check('unknown fields preserved (forward compatible)',r['keep']=={'keep':'me'} and r['top']==[1,2,3],r)
     check('pre-upgrade backup kept',r['snap'])
