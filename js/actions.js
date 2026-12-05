@@ -1,0 +1,344 @@
+'use strict';
+/* =====================================================================
+   actions.js: what happens when you click or type.
+
+   Buttons carry data-act="name"; ACTIONS[name](button) runs on click.
+   After an action the plan is saved and the page re-rendered, unless the
+   action returns false (it handled that itself, or nothing changed).
+   ===================================================================== */
+
+const ACTIONS = {
+  /* ----- navigation ----- */
+  tab(b) { state.ui.tab = b.dataset.tab; window.scrollTo(0, 0); },
+  dismissNotice() { pageNotice = ''; },
+
+  /* ----- lifters ----- */
+  selectLifter(b) { state.ui.sel = b.dataset.id; },
+  addLifter() {
+    const lifter = newLifter();
+    state.lifters.push(lifter);
+    state.ui.sel = lifter.id;
+  },
+  duplicateLifter() {
+    const copy = clone(currentLifter());
+    copy.id = uid();
+    copy.name += ' (copy)';
+    state.lifters.push(copy);
+    state.ui.sel = copy.id;
+  },
+  deleteLifter() {
+    const l = currentLifter();
+    if (!confirm(`Delete ${l.name}?`)) return false;
+    state.lifters = state.lifters.filter(x => x.id !== l.id);
+    state.ui.sel = state.lifters[0]?.id || null;
+  },
+  /** ✓ / ✗ buttons; tapping the active one again clears it. */
+  markResult(b) {
+    const result = currentLifter().results[b.dataset.l][+b.dataset.n];
+    result.res = result.res === b.dataset.v ? '' : b.dataset.v;
+  },
+
+  /* ----- warm-ups ----- */
+  addWarmupSet(b) {
+    const sets = currentLifter().warmups[b.dataset.l].sets;
+    const last = sets[sets.length - 1];
+    sets.push({ pct: last ? String(Math.min(100, (toNumber(last.pct) || 80) + 4)) : '50', fixed: '', reps: '1', rest: last?.rest || '4' });
+  },
+  removeWarmupSet(b) { currentLifter().warmups[b.dataset.l].sets.splice(+b.dataset.i, 1); },
+  resetWarmups(b) {
+    const L = b.dataset.l;
+    currentLifter().warmups[L] = { base: L, custom: '', basis: 'low', sets: defaultWarmupSets(L) };
+  },
+  applyWarmupsToAll(b) {
+    const L = b.dataset.l, source = currentLifter();
+    if (!confirm(`Copy ${source.name}'s ${LIFT_NAME[L]} warm-up sets to all ${state.lifters.length} lifters?`)) return false;
+    for (const l of state.lifters) {
+      if (l === source) continue;
+      const base = source.warmups[L].base === 'custom' ? L : source.warmups[L].base;   // custom weights are personal
+      l.warmups[L] = { ...clone(source.warmups[L]), base, custom: '' };
+    }
+  },
+
+  /* ----- sessions & flights ----- */
+  addSession() {
+    state.sessions.push(newSession('Session ' + (state.sessions.length + 1)));
+    state.ui.tab = 'meet';
+  },
+  deleteSession(b) {
+    if (!confirm('Delete this session? Its lifters move to the first remaining session.')) return false;
+    state.sessions = state.sessions.filter(s => s.id !== b.dataset.sid);
+    const first = state.sessions[0];
+    for (const l of state.lifters) {
+      if (!state.sessions.some(s => s.id === l.sessionId)) { l.sessionId = first.id; l.flight = first.flights[0].name; }
+    }
+  },
+  addFlight(b) {
+    const s = sessionById(b.dataset.sid);
+    const last = s.flights[s.flights.length - 1]?.name || '@';
+    const name = /^[A-Y]$/.test(last) ? String.fromCharCode(last.charCodeAt(0) + 1) : '';
+    s.flights.push({ name, count: '10' });
+    clearLiveTaps(s);        // slot numbers shift when flights change
+  },
+  deleteFlight(b) {
+    const s = sessionById(b.dataset.sid);
+    s.flights.splice(+b.dataset.i, 1);
+    clearLiveTaps(s);
+  },
+
+  /* ----- live tracking ----- */
+  liveNext(b) {
+    const s = sessionById(b.dataset.sid), L = b.dataset.l;
+    const anchor = liveAnchor(s, L);
+    const slot = anchor ? nextSlot(s, anchor) : { f: 0, r: 0, p: 0 };
+    if (!slot) return false;
+    recordTap(s, L, slot);
+    state.ui.liveLift[s.id] = L;
+  },
+  liveJump(b) {
+    const s = sessionById(b.dataset.sid), L = b.dataset.l;
+    const want = state.ui.liveSet[s.id], counts = flightCounts(s);
+    const f = Math.min(counts.length - 1, Math.max(0, +want.f || 0));
+    const r = Math.min(2, Math.max(0, +want.r || 0));
+    const p = Math.min(counts[f], Math.max(1, Math.round(toNumber(want.p) || 1))) - 1;
+    recordTap(s, L, { f, r, p });
+    state.ui.liveLift[s.id] = L;
+  },
+  liveUndo(b) {
+    const s = sessionById(b.dataset.sid), L = b.dataset.l;
+    s.live[L].taps.pop();
+    if (hasStaleTaps(s, L)) s.live[L].taps = [];
+  },
+  liveClear(b) {
+    const L = b.dataset.l;
+    if (!confirm(`Stop live tracking for ${LIFT_NAME[L]}? Times for this lift go back to the plan.`)) return false;
+    sessionById(b.dataset.sid).live[L] = { taps: [] };
+  },
+
+  /* ----- qualifying totals ----- */
+  refreshQualifying() { refreshQualifying(true); render(); return false; },
+
+  /* ----- printing & files ----- */
+  printPage() { window.print(); return false; },
+  printPlan() { printPlan(); return false; },
+  downloadOfflineCopy() { downloadOfflineCopy(); return false; },
+  downloadRunSheet() { downloadFile(`run-sheet-${fileDate()}.csv`, runSheetCSV(), 'text/csv'); return false; },
+  downloadLiftersCSV() { downloadFile('lifters.csv', liftersCSV(), 'text/csv'); return false; },
+  exportPlan() { downloadFile(`meet-plan-${fileDate()}.json`, JSON.stringify(state, null, 2), 'application/json'); return false; },
+  importPastedLifters() {
+    const n = importLiftersCSV(document.getElementById('csvIn').value);
+    if (!n) {
+      document.getElementById('csvMsg').textContent = 'No rows found (need a header row with a "name" column).';
+      return false;
+    }
+    savePlan(); render();
+    document.getElementById('csvMsg').textContent = `Imported ${n} row${n === 1 ? '' : 's'}.`;
+    return false;
+  },
+  loadSiteData() { loadSiteData(); return false; },
+  restoreBackup(b) {
+    let plan = null;
+    try { plan = JSON.parse(localStorage.getItem(b.dataset.k)); } catch (e) { /* unreadable */ }
+    if (!plan) { alert('That backup could not be read.'); return false; }
+    replacePlan(plan, `the backup "${b.dataset.k.slice(BACKUP_PREFIX.length)}"`);
+    return false;
+  },
+  downloadBackup(b) {
+    downloadFile(b.dataset.k.replace(/[^\w.-]+/g, '_') + '.json', localStorage.getItem(b.dataset.k) || '{}', 'application/json');
+    return false;
+  },
+
+  /* ----- start over ----- */
+  loadExample() {
+    if (state.lifters.length && !confirm('Replace the current plan with example data? A backup of the current plan is kept.')) return false;
+    saveBackup('before-example ' + new Date().toLocaleString());
+    keepQualifyingCache(examplePlan());
+  },
+  eraseEverything() {
+    if (!confirm('Erase all lifters, sessions and settings from this browser? A backup is kept under Backups.')) return false;
+    saveBackup('before-erase ' + new Date().toLocaleString());
+    keepQualifyingCache(defaultState());
+  },
+};
+
+/* ---------- Helpers used by actions ---------- */
+
+function sessionById(id) { return state.sessions.find(s => s.id === id); }
+function clearLiveTaps(session) { LIFTS.forEach(L => { session.live[L] = { taps: [] }; }); }
+function fileDate() { return state.meet.date || todayStr(); }
+
+/** Switch to a new plan but keep the downloaded USAPL totals. */
+function keepQualifyingCache(plan) {
+  const qt = state.qt;
+  state = normalizePlan(plan);
+  if (!state.qt?.data && qt?.data) state.qt = qt;
+}
+
+/**
+ * Replace the whole plan (import / data.json / restore), after checking it's
+ * a plan, asking first, and backing up the current one. Returns true if done.
+ */
+function replacePlan(raw, description) {
+  // Check the shape BEFORE preparing it (preparing fills in missing lists).
+  const looksLikePlan = raw && typeof raw === 'object' && (Array.isArray(raw.lifters) || Array.isArray(raw.sessions));
+  const { plan, note } = looksLikePlan ? preparePlan(raw) : { plan: null, note: '' };
+  if (!plan) {
+    alert(`${description} doesn't look like a Meet Day Handler plan.`);
+    return false;
+  }
+  const n = state.lifters.length;
+  if (n && !confirm(`Replace your current plan (${n} lifter${n === 1 ? '' : 's'}) with ${description}? A backup of the current plan is kept under Save / Load → Backups.`)) return false;
+  saveBackup('before-import ' + new Date().toLocaleString());
+  keepQualifyingCache(plan);
+  if (note && /newer/.test(note)) pageNotice = `This plan was ${note}.`;
+  savePlan();
+  render();
+  return true;
+}
+
+async function importPlanFile(file) {
+  let raw;
+  try { raw = JSON.parse(await file.text()); }
+  catch (e) { alert("That file isn't a plan export (.json)."); return; }
+  if (replacePlan(raw, 'the imported file')) alert('Plan imported.');
+}
+
+async function loadSiteData() {
+  let raw;
+  try {
+    const res = await fetch('data.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error();
+    raw = await res.json();
+  } catch (e) { alert('No readable data.json found next to this page.'); return; }
+  replacePlan(raw, 'data.json from this site');
+}
+
+/** Fill the hidden print area with the full plan and open the print dialog. */
+function printPlan() {
+  document.getElementById('printArea').innerHTML = reportHTML();
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { window.print(); setTimeout(done, 500); }, 50);
+}
+
+/* ---------- Offline copy: one self-contained .html with the plan inside ----------
+   The marker strings are built in pieces on purpose: this file gets copied
+   INTO the offline page, and must not contain the literal tags it searches for. */
+
+const EMBED_MARK = '<!-' + '-EMBED-' + '->';
+const EMBED_OPEN = '<scr' + 'ipt id="emb' + 'edded">';
+const SCRIPT_CLOSE = '</scr' + 'ipt>';
+
+async function fetchText(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(url + ': HTTP ' + res.status);
+  return res.text();
+}
+
+/** Replace <link rel="stylesheet"> and <script src> with their contents. */
+async function inlineAssets(html) {
+  const cssLinks = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)];
+  for (const [tag, href] of cssLinks) {
+    const css = await fetchText(href);
+    html = html.replace(tag, () => `<style>\n${css}\n</style>`);   // function form: "$" in the text is taken literally
+  }
+  const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)];
+  for (const [tag, src] of scripts) {
+    const code = (await fetchText(src)).replace(/<\/script/gi, '<\\/script');
+    html = html.replace(tag, () => '<scr' + 'ipt>\n' + code + '\n' + SCRIPT_CLOSE);
+  }
+  return html;
+}
+
+async function downloadOfflineCopy() {
+  let html;
+  try {
+    if (location.protocol === 'file:') throw new Error('already an offline copy');
+    html = await inlineAssets(await fetchText(location.href.split('#')[0]));
+  } catch (e) {
+    // Already running from an offline copy (everything is inline): reuse this page.
+    html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  }
+  // Remove any previously embedded plan, then embed the current one at the marker.
+  const old = html.indexOf(EMBED_OPEN);
+  if (old >= 0) html = html.slice(0, old) + EMBED_MARK + html.slice(html.indexOf(SCRIPT_CLOSE, old) + SCRIPT_CLOSE.length);
+  const at = html.indexOf(EMBED_MARK);
+  if (at < 0) { alert('Could not build the offline copy.'); return; }
+  const data = JSON.stringify({ ...state, savedAt: state.savedAt || Date.now() }).replace(/</g, '\\u003c');
+  html = html.slice(0, at) + EMBED_OPEN + 'window.EMBEDDED_PLAN=' + data + ';' + SCRIPT_CLOSE + html.slice(at + EMBED_MARK.length);
+  downloadFile(`meet-plan-offline-${fileDate()}.html`, html, 'text/html');
+}
+
+/* ---------- Typing in fields ---------- */
+
+/** Side effects of particular field changes. */
+function afterFieldChange(scope, path, value, previous) {
+  const lifter = currentLifter();
+  if (scope === 'lifter' && path === 'sex' && lifter.cls && !(WEIGHT_CLASSES[value] || []).includes(lifter.cls)) {
+    lifter.cls = '';                                 // e.g. 82.5 isn't a women's class
+  }
+  if (scope === 'lifter' && path === 'sessionId') {
+    const s = sessionOf(lifter);
+    if (!s.flights.some(f => f.name === lifter.flight)) lifter.flight = s.flights[0]?.name || '';
+  }
+  if (scope === 'meet' && path === 'unit') swapUnitDefaults(value);
+  if (scope.startsWith('s:') && /^flights\.\d+\.name$/.test(path)) {
+    // renaming a flight: move its lifters along with it
+    const s = scopeObject(scope);
+    for (const l of state.lifters) if (l.sessionId === s.id && l.flight === previous) l.flight = value;
+  }
+}
+
+/** Switching kg ↔ lb: swap bar weight and rounding if they're still the defaults. */
+function swapUnitDefaults(unit) {
+  const m = state.meet;
+  if (unit === 'lb') { if (m.bar === '20') m.bar = '45'; if (m.roundTo === '2.5') m.roundTo = '5'; }
+  else { if (m.bar === '45') m.bar = '20'; if (m.roundTo === '5') m.roundTo = '2.5'; }
+}
+
+/** Value a field had when you started editing it (for flight renames). */
+let valueOnFocus = null;
+
+function onFieldFocus(e) {
+  const el = e.target;
+  if (!el.dataset?.k) return;
+  const obj = scopeObject(el.dataset.scope);
+  valueOnFocus = obj ? el.dataset.k.split('.').reduce((o, k) => o?.[k], obj) : null;
+}
+
+function onFieldInput(e) {
+  const el = e.target;
+  if (!el.dataset?.k) return;
+  const obj = scopeObject(el.dataset.scope);
+  if (!obj) return;
+  const value = el.type === 'checkbox' ? el.checked : el.value;
+  const previous = valueOnFocus;
+  setPath(obj, el.dataset.k, value);
+  afterFieldChange(el.dataset.scope, el.dataset.k, value, previous);
+  valueOnFocus = value;
+  savePlan();
+  render();
+}
+
+function onClick(e) {
+  const b = e.target.closest('[data-act]');
+  if (!b || !ACTIONS[b.dataset.act]) return;
+  if (ACTIONS[b.dataset.act](b) === false) return;
+  savePlan();
+  render();
+}
+
+function onFileChosen(e) {
+  if (e.target.id !== 'importFile') return;
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) importPlanFile(file);
+}
+
+function attachEventHandlers() {
+  const view = document.getElementById('view');
+  view.addEventListener('focusin', onFieldFocus);
+  view.addEventListener('input', onFieldInput);
+  view.addEventListener('change', onFileChosen);
+  document.addEventListener('click', onClick);
+}

@@ -1,0 +1,75 @@
+'use strict';
+/* =====================================================================
+   events.js: everything that happens on meet day as one sorted list
+   (warm-up sets + attempts for every lifter), plus overlap detection.
+   Used by the Timeline tab, the PDF and the run-sheet CSV.
+
+   Event shape:
+     { t, lid, name, L, kind:'wu', i, w, reps, attemptsBefore, minutesBefore }
+     { t, lid, name, L, kind:'att', n, r:{lo,hi}|null, res:''|'good'|'miss' }
+   ===================================================================== */
+
+/** All events, sorted by time. sessionFilter: 'all' or a session id. */
+function allEvents(sessionFilter = 'all') {
+  const events = [];
+  for (const lifter of state.lifters) {
+    if (sessionFilter !== 'all' && lifter.sessionId !== sessionFilter) continue;
+    const times = attemptTimes(lifter);
+    if (!times) continue;
+    for (const L of LIFTS) {
+      const base = { lid: lifter.id, name: lifter.name, L };
+      computeWarmups(lifter, L, times).sets.forEach((set, i) => {
+        if (set.time == null) return;
+        events.push({ ...base, t: set.time, kind: 'wu', i, w: set.weight, reps: set.reps,
+          attemptsBefore: set.attemptsBefore, minutesBefore: set.minutesBefore });
+      });
+      times[L].forEach((t, n) => {
+        events.push({ ...base, t, kind: 'att', n, r: attemptWeight(lifter, L, n), res: lifter.results[L][n].res });
+      });
+    }
+  }
+  return events.sort((a, b) => a.t - b.t);
+}
+
+/**
+ * Pairs of events from DIFFERENT lifters closer together than the threshold
+ * (you can't be in two places at once). Also marks each event with .overlap.
+ */
+function findOverlaps(events) {
+  const threshold = toNumber(state.meet.conflictMin) ?? 0;
+  const pairs = [];
+  events.forEach(e => { e.overlap = false; });
+  if (threshold <= 0) return pairs;
+  for (let i = 0; i < events.length; i++) {
+    for (let j = i + 1; j < events.length && events[j].t - events[i].t < threshold; j++) {
+      if (events[j].lid === events[i].lid) continue;
+      pairs.push([events[i], events[j]]);
+      events[i].overlap = events[j].overlap = true;
+    }
+  }
+  return pairs;
+}
+
+const RESULT_LABEL = { good: '✓ good', miss: '✗ miss' };
+
+/** "Squat 2nd attempt · ✓ good" or "Bench warm-up 3". Plain text. */
+function eventLabel(e) {
+  if (e.kind === 'att') return `${LIFT_NAME[e.L]} ${ORDINAL[e.n]} attempt${e.res ? ' · ' + RESULT_LABEL[e.res] : ''}`;
+  return `${LIFT_NAME[e.L]} warm-up ${e.i + 1}`;
+}
+
+/** Weight as HTML with the grey other-unit note. */
+function eventWeightHTML(e) {
+  if (e.kind === 'att') return e.r ? `${formatRange(e.r)} ${meetUnit()}${otherUnitRangeHTML(e.r)}` : '—';
+  return e.w != null ? `${formatWeight(e.w)} × ${esc(e.reps)}${otherUnitHTML(e.w)}` : '—';
+}
+
+/** Weight as plain text (for tooltips). */
+function eventWeightText(e) {
+  if (e.kind === 'att') return e.r ? `${formatRange(e.r)} ${meetUnit()} (${otherUnitRangeText(e.r)})` : '—';
+  return e.w != null ? `${formatWeight(e.w)} × ${e.reps} (${otherUnitText(e.w)})` : '—';
+}
+
+function eventPlates(e) {
+  return e.kind === 'att' ? (e.r ? platesPerSide(e.r.lo) : '') : platesPerSide(e.w);
+}

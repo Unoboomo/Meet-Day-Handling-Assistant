@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meet Day Handler</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="theme-color" content="#18181b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meet Day">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<!-- Page shell. Everything inside #view is drawn by js/ui.js → render(). -->
+<header><h1 id="title">Meet Day Handler</h1><span class="meta" id="meta"></span><span class="saved" id="saved"></span></header>
+<nav id="nav"></nav>
+<main id="view"></main>
+<div id="printArea"></div>
+
+<!-- An offline copy puts its saved plan here. Keep this line ABOVE the scripts. -->
+<!--EMBED-->
+
+<!-- Scripts, in dependency order (plain scripts sharing one global scope). -->
+<script src="js/util.js"></script>
+<script src="js/units.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/schedule.js"></script>
+<script src="js/results.js"></script>
+<script src="js/qualifying.js"></script>
+<script src="js/csv.js"></script>
+<script src="js/events.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/view-lifters.js"></script>
+<script src="js/view-meet.js"></script>
+<script src="js/view-timeline.js"></script>
+<script src="js/view-data.js"></script>
+<script src="js/report.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

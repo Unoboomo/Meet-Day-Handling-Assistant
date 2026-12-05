@@ -1,0 +1,342 @@
+"""
+Meet Day Handler: automated test suite (87 checks).
+
+Runs the real app in a headless Chrome and checks the maths, every feature,
+upgrading old saved plans, damaged data, offline mode and app updates.
+
+Setup (once):   pip install playwright && python -m playwright install chromium
+Run:            python tests/run_tests.py          (from the repo folder)
+
+The USAPL sheet is replaced by tests/mock-usapl-sheet.csv, so no internet is needed.
+"""
+import asyncio, json, os, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+SRC = Path(__file__).resolve().parent.parent          # the repo folder
+WORK = Path(tempfile.mkdtemp(prefix='mdh-tests-'))     # scratch space for downloads
+SITE = WORK / 'site'                                   # a copy of the site we can modify
+def free_port():
+    import socket
+    with socket.socket() as sock:
+        sock.bind(('localhost', 0))
+        return sock.getsockname()[1]
+PORT = free_port()   # never collide with another server left running
+def fresh_site():
+    shutil.rmtree(SITE, ignore_errors=True)
+    shutil.copytree(SRC, SITE, ignore=shutil.ignore_patterns('tests', '.git'))
+fresh_site()
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--directory', str(SITE)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+URL = f'http://localhost:{PORT}/index.html'
+MOCK = (Path(__file__).parent / 'mock-usapl-sheet.csv').read_text()
+results=[]
+def check(name,cond,detail=''):
+    results.append((name,bool(cond),detail)); print(('PASS ' if cond else 'FAIL ')+name+('' if cond else f'  -> {detail}'))
+
+OLD_V1={"version":1,"meet":{"name":"Old Meet","date":"2026-12-12","unit":"kg","roundTo":"2.5","bar":"20","secPerAttempt":"60","conflictMin":"2"},
+ "sessions":[{"id":"s1","name":"Session 1","start":"09:00","delay":"0","flightChangeMin":"3","liftBreakMin":"20","flights":[{"name":"A","count":"12"},{"name":"B","count":"11"}],"overrides":{"squat":"","bench":"","dead":""}}],
+ "lifters":[{"id":"l1","name":"Old Lifter","cls":"83kg","division":"Collegiate","notes":"wraps","sessionId":"s1","flight":"A","pos":{"squat":"5","bench":"7","dead":"6"},
+   "attempts":{"squat":["210","222.5","230-235"],"bench":["135","142.5","147.5-150"],"dead":["250","265","272.5-280"]},"quals":{"collegiate":"590","rawNats":"640"},
+   "warmups":{"squat":{"base":"squat","custom":"","basis":"low","sets":[{"pct":"","fixed":"bar","reps":"5","rest":"3"},{"pct":"50","fixed":"","reps":"3","rest":"4"}]}},
+   "myFutureField":{"keep":"me"}}],
+ "ui":{"tab":"timeline","sel":"l1","tlSession":"all"},"someTopLevelThing":[1,2,3]}
+
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch()
+    async def newctx(**kw):
+        ctx=await b.new_context(viewport={'width':1300,'height':900},accept_downloads=True,**kw)
+        async def qt(route): await route.fulfill(status=200,body=MOCK,headers={'content-type':'text/csv','access-control-allow-origin':'*'})
+        await ctx.route('https://docs.google.com/**',qt)
+        return ctx
+    async def page(ctx,errs):
+        pg=await ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e)))
+        pg.on('console',lambda m: m.type=='error' and 'data.json' not in m.text and '404' not in m.text and errs.append('console: '+m.text))
+        pg.on('dialog',lambda d: asyncio.ensure_future(d.accept())); return pg
+    E=lambda pg,js: pg.evaluate(js)
+
+    # ================= 1. pure functions & math =================
+    ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+    await pg.goto(URL); await pg.wait_for_timeout(500)
+    r=await E(pg,"""()=>({
+      a1:parseAttempt('200'),a2:parseAttempt('200-205'),a3:parseAttempt('205–200'),a4:parseAttempt('200 kg'),a5:parseAttempt('147,5'),a6:parseAttempt('abc'),a7:parseAttempt(''),a8:parseAttempt('200 to 205kg'),
+      c1:normalizeClass('-82.5kg'),c2:normalizeClass('140kg+'),c3:normalizeClass('120+'),c4:normalizeClass('83kg'),
+      p1:platesPerSide(20),p2:platesPerSide(60),p3:platesPerSide(232.5),p4:platesPerSide(101.25),
+      r1:roundWarmup(84),r2:roundWarmup(10),t1:formatTime(544),t2:formatTime(-5),t3:formatTime(13*60+5.6),pt:parseTime('09:30'),n1:toNumber('1,5'),n2:toNumber(''),n3:toNumber(null)})""")
+    check('parseAttempt single',r['a1']=={'lo':200,'hi':200})
+    check('parseAttempt range',r['a2']=={'lo':200,'hi':205} and r['a3']=={'lo':200,'hi':205})
+    check('parseAttempt unit suffix',r['a4']=={'lo':200,'hi':200} and r['a8']=={'lo':200,'hi':205},r)
+    check('parseAttempt comma decimal',r['a5']=={'lo':147.5,'hi':147.5})
+    check('parseAttempt junk/empty -> null',r['a6'] is None and r['a7'] is None)
+    check('normClass',[r['c1'],r['c2'],r['c3'],r['c4']]==['82.5','140+','120+','83'],r)
+    check('plates',r['p1']=='bar' and r['p2']=='20' and r['p3']=='25 + 25 + 25 + 25 + 5 + 1.25' and r['p4']=='25 + 15 + 0.5 (+0.13)',r)
+    check('rounding to 2.5 and min bar',r['r1']==85 and r['r2']==20)
+    check('time formatting',r['t1']=='9:04 AM' and r['t2']=='11:55 PM' and r['t3']=='1:06 PM' and r['pt']==570,r)
+    check('num parsing',r['n1']==1.5 and r['n2'] is None and r['n3'] is None)
+
+    # ================= 2. example plan: schedule, warmups, QTs =================
+    await pg.click('nav button:has-text("Save / Load")'); await pg.click('[data-act=loadExample]'); await pg.wait_for_timeout(200)
+    r=await E(pg,"""()=>{const s=state.sessions[0],sc=sessionSchedule(s);const l1=state.lifters[0],l2=state.lifters[1];
+      const w=computeWarmups(l1,'squat');
+      return {sqA:[formatTime(sc.squat.flights[0].start),formatTime(sc.squat.flights[0].end)],sqB:formatTime(sc.squat.flights[1].start),bpA:formatTime(sc.bench.flights[0].start),dlB:formatTime(sc.dead.flights[1].end),
+       l1sq:attemptTimes(l1).squat.map(formatTime),l2sq1:formatTime(attemptTimes(l2).squat[0]),
+       wu:w.sets.map(x=>[x.weight,formatTime(x.time)]),
+       qc1:effectiveQualifying(l1,'col'),qn1:effectiveQualifying(l1,'nat'),qc2:effectiveQualifying(l2,'col'),qn2:effectiveQualifying(l2,'nat'),T:plannedTotals(l1)}}""")
+    check('flight timing (12 lifters x 3 x 60s)',r['sqA']==['9:00 AM','9:36 AM'] and r['sqB']=='9:39 AM' and r['bpA']=='10:32 AM' and r['dlB']=='1:16 PM',r)
+    check('attempt times by lift-order position',r['l1sq']==['9:04 AM','9:16 AM','9:28 AM'] and r['l2sq1']=='9:41 AM',r)
+    check('warm-up weights & times (backwards from opener)',r['wu'][0]==[20,'8:37 AM'] and r['wu'][1]==[85,'8:40 AM'] and r['wu'][-1]==[197.5,'8:58 AM'],r['wu'])
+    check('QT: collegiate team roster M82.5=600, raw nats open=672.5',r['qc1']['value']==600 and r['qn1']['value']==672.5,r)
+    check('QT: independent F60=360, junior F60=345',r['qc2']['value']==360 and r['qn2']['value']==345,r)
+    check('planned totals',r['T'][0]=={'lo':595,'hi':595} and r['T'][2]=={'lo':650,'hi':665})
+
+    # delay & override
+    r=await E(pg,"""()=>{const s=state.sessions[0];s.delay='10';let a=formatTime(sessionSchedule(s).squat.start);s.delay='0';s.overrides.bench='11:00';const sc=sessionSchedule(s);const b=formatTime(sc.bench.start),d=formatTime(sc.dead.start);s.overrides.bench='';return {a,b,d}}""")
+    check('running-behind delay shifts squat',r['a']=='9:10 AM',r)
+    check('actual-start override shifts bench and later lifts',r['b']=='11:00 AM' and r['d']=='12:32 PM',r)
+
+    # ================= 3. UI editing =================
+    await pg.click('nav button:has-text("Lifters")')
+    el=pg.locator('[data-k="attempts.squat.0"]'); await el.click(); await el.press('End'); await pg.keyboard.type('-215')
+    check('typing keeps focus across re-renders',await pg.locator('[data-k="attempts.squat.0"]').input_value()=='210-215' and await E(pg,"document.activeElement.dataset.k")=='attempts.squat.0')
+    await E(pg,"()=>{state.lifters[0].attempts.squat[0]='210';savePlan();render()}")
+    await pg.select_option('[data-k=cls]','67.5'); await pg.select_option('[data-k=sex]','F')
+    check('changing sex clears an invalid weight class (67.5 is men-only)',await E(pg,"currentLifter().cls")=='')
+    await pg.select_option('[data-k=sex]','M'); await pg.select_option('[data-k=cls]','82.5')
+    await pg.click('[data-k=roster]')
+    check('roster checkbox -> independent QT 700',await E(pg,"effectiveQualifying(currentLifter(),'col').value")==700)
+    await pg.click('[data-k=roster]')
+    await pg.fill('[data-k="quals.rawNats"]','650')
+    check('manual override wins over sheet',await E(pg,"effectiveQualifying(currentLifter(),'nat')")=={'value':650,'source':'manual'})
+    await pg.fill('[data-k="quals.rawNats"]','')
+    # warm-up edits
+    n0=await E(pg,"currentLifter().warmups.squat.sets.length")
+    await pg.click('[data-act=addWarmupSet][data-l=squat]'); check('add warm-up set',await E(pg,"currentLifter().warmups.squat.sets.length")==n0+1)
+    await pg.click(f'[data-act=removeWarmupSet][data-l=squat][data-i="{n0}"]'); check('remove warm-up set',await E(pg,"currentLifter().warmups.squat.sets.length")==n0)
+    await pg.select_option('[data-k="warmups.bench.base"]','custom'); await pg.fill('[data-k="warmups.bench.custom"]','100')
+    check('custom base weight',await E(pg,"computeWarmups(currentLifter(),'bench').sets[1].weight")==40)
+    await pg.select_option('[data-k="warmups.bench.base"]','bench')
+    await E(pg,"()=>{currentLifter().attempts.squat[0]='200-210';currentLifter().warmups.squat.basis='high';savePlan();render()}")
+    check('range opener: high end basis',await E(pg,"warmupBase(currentLifter(),'squat')")==210)
+    await E(pg,"()=>{currentLifter().attempts.squat[0]='210';currentLifter().warmups.squat.basis='low';savePlan();render()}")
+    await pg.click('[data-act=applyWarmupsToAll][data-l=squat]')
+    check('apply warm-ups to all lifters',await E(pg,"JSON.stringify(state.lifters[1].warmups.squat.sets)===JSON.stringify(state.lifters[0].warmups.squat.sets)"))
+
+    # ================= 4. results & projection =================
+    for sel in ['[data-act=markResult][data-l=squat][data-n="0"][data-v=good]','[data-act=markResult][data-l=squat][data-n="1"][data-v=miss]','[data-act=markResult][data-l=squat][data-n="2"][data-v=good]']: await pg.click(sel)
+    check('good on a range attempt w/o weight warns',await pg.locator('text=enter weight taken').count()==1)
+    await pg.fill('[data-k="results.squat.2.w"]','232.5')
+    await pg.click('[data-act=markResult][data-l=bench][data-n="0"][data-v=good]')
+    P=await E(pg,"projection(currentLifter())")
+    check('projection = made + rest of plan',P['total']=={'lo':652.5,'hi':662.5} and P['banked']==367.5,P)
+    await pg.click('[data-act=markResult][data-l=squat][data-n="0"][data-v=good]')  # toggle off
+    check('tapping again clears a result',await E(pg,"currentLifter().results.squat[0].res")=='')
+    await E(pg,"()=>{const l=currentLifter();l.results.dead.forEach(x=>x.res='miss');savePlan();render()}")
+    P=await E(pg,"projection(currentLifter())")
+    check('three missed deadlifts -> bombed, no total',P['total'].get('bombed')==True)
+    check('bombed badge shown',await pg.locator('text=no total (bombed a lift)').count()>=1)
+    await E(pg,"()=>{const l=currentLifter();l.results.dead.forEach(x=>x.res='');l.results.squat[0].w='215';savePlan();render()}")
+    check('changed opener (taken weight) drives warm-ups',await E(pg,"warmupBase(currentLifter(),'squat')")==215)
+    await E(pg,"()=>{const l=currentLifter();LIFTS.forEach(L=>l.results[L].forEach(x=>{x.res='';x.w=''}));savePlan();render()}")
+
+    # ================= 5. live tracking =================
+    await pg.click('nav button:has-text("Timeline")')
+    await pg.click('[data-act=liveNext]')
+    r=await E(pg,"""()=>{const s=state.sessions[0];return {mode:sessionSchedule(s).squat.mode,tap:s.live.squat.taps[0]}}""")
+    check('first tap starts live mode at flight A round 1 lifter 1',r['mode']=='live' and r['tap']['f']==0 and r['tap']['p']==0 and 'd' in r['tap'],r)
+    r=await E(pg,"""()=>{const s=state.sessions[0];const t0=nowMinutes();s.live.squat.taps=[0,1,2,3,4,5].map(i=>({f:0,r:0,p:i,at:t0+i*1.5,d:todayStr()}));savePlan();render();
+      const sc=sessionSchedule(s);const l1=state.lifters[0];return {per:sc.squat.pace,measured:sc.squat.measured,l1att2:attemptTimes(l1).squat[1]-(t0+5*1.5),bpShift:sc.bench.start}}""")
+    check('measured pace from taps (90 s/attempt)',abs(r['per']-1.5)<1e-9 and abs(r['measured']-1.5)<1e-9,r)
+    check('lifter time re-anchored (11 slots ahead x 1.5 min)',abs(r['l1att2']-16.5)<1e-6,r)
+    txt=await pg.locator('.live').first.inner_text()
+    check('live card shows attempts-until',('in 11 attempts' in txt),txt[:300])
+    await pg.click('[data-act=liveUndo]'); check('undo removes last tap',await E(pg,"state.sessions[0].live.squat.taps.length")==5)
+    await pg.click('.live details summary'); await E(pg,"render()")
+    check('jump-to-spot section stays open across re-renders',await E(pg,"document.querySelector('details[data-keep]').open"))
+    await pg.select_option('[data-k$=".f"][data-scope=ui]',index=1); await pg.select_option('[data-k$=".r"][data-scope=ui]',index=2); await pg.fill('[data-k$=".p"][data-scope=ui]','4')
+    await pg.click('[data-act=liveJump]')
+    t=await E(pg,"state.sessions[0].live.squat.taps.at(-1)")
+    check('jump-to-spot sets flight B round 3 lifter 4',t['f']==1 and t['r']==2 and t['p']==3,t)
+    # stale (yesterday) taps ignored
+    await E(pg,"()=>{const s=state.sessions[0];s.live.squat.taps=[{f:0,r:0,p:3,at:600,d:'2000-01-01'}];savePlan();render()}")
+    check('taps from a previous day are ignored',await E(pg,"sessionSchedule(state.sessions[0]).squat.mode")=='plan' and await pg.locator('text=Old taps from a previous day').count()==1)
+    await pg.click('[data-act=liveNext]')
+    check('next tap after stale taps starts fresh',await E(pg,"state.sessions[0].live.squat.taps.length")==1)
+    # out-of-range taps (flight removed) don't crash
+    await E(pg,"()=>{const s=state.sessions[0];s.live.bench.taps=[{f:5,r:0,p:0,at:600}];savePlan();render()}")
+    await pg.click('nav button:has-text("Meet")'); await pg.click('nav button:has-text("Timeline")')
+    check('invalid taps ignored without crashing',await E(pg,"sessionSchedule(state.sessions[0]).bench.mode")=='plan')
+    await pg.click('nav button:has-text("Meet")'); await pg.click('[data-act=deleteFlight][data-i="1"]')
+    check('deleting a flight resets live taps',await E(pg,"state.sessions[0].live.squat.taps.length")==0)
+    check('lifter in deleted flight flagged, no crash',await E(pg,"attemptTimes(state.lifters[1])") is None)
+    await pg.click('[data-act=addFlight]'); await pg.fill('[data-k="flights.1.count"]','11')
+    check('re-added flight B reattaches lifter',await E(pg,"!!attemptTimes(state.lifters[1])"))
+    # flight rename keeps lifters attached
+    await pg.fill('[data-k="flights.1.name"]','C')
+    check('renaming a flight keeps its lifters',await E(pg,"state.lifters[1].flight")=='C')
+    await pg.fill('[data-k="flights.1.name"]','B')
+
+    # ================= 6. every tab renders =================
+    for t in ['Lifters','Meet','Timeline','Save / Load']:
+        await pg.click(f'nav button:has-text("{t}")'); await pg.wait_for_timeout(100)
+    await pg.set_viewport_size({'width':390,'height':844})
+    for t in ['Lifters','Timeline']:
+        await pg.click(f'nav button:has-text("{t}")'); await pg.screenshot(path=f'{WORK}/mobile_{t}.png',full_page=False)
+    await pg.set_viewport_size({'width':1300,'height':900})
+    check('no JS errors so far',not errs,errs)
+
+    # ================= 7. export / import round trip =================
+    await pg.click('nav button:has-text("Save / Load")')
+    async with pg.expect_download() as d: await pg.click('[data-act=exportPlan]')
+    dl=await d.value; path=str(WORK)+'/export.json'; await dl.save_as(path); exp=json.load(open(path))
+    check('export has version + data',exp['version']==2 and len(exp['lifters'])==2 and 'app' in exp)
+    await E(pg,"()=>{state.lifters[0].name='CHANGED';savePlan()}")
+    await pg.set_input_files('#importFile',path); await pg.wait_for_timeout(300)
+    check('import restores exported plan',await E(pg,"state.lifters[0].name")=='Example Lifter 1')
+    check('backup made before import',await E(pg,"listBackups().some(x=>x.label.startsWith('before-import'))"))
+    json.dump({"hello":"world"},open(str(WORK)+'/junk.json','w'))
+    await pg.set_input_files('#importFile',str(WORK)+'/junk.json'); await pg.wait_for_timeout(300)
+    check('non-plan JSON rejected, plan untouched',await E(pg,"state.lifters.length")==2)
+    # restore a snapshot
+    await E(pg,"()=>{state.lifters[0].name='CHANGED AGAIN';savePlan();render()}")
+    await pg.click('nav button:has-text("Lifters")'); await pg.click('nav button:has-text("Save / Load")')
+    await pg.locator('[data-act=restoreBackup]').first.click(); await pg.wait_for_timeout(200)
+    check('restore from backup works',await E(pg,"state.lifters[0].name")!='CHANGED AGAIN')
+
+    # ================= 8. CSV paste =================
+    csv='name,sex,class,division,equipment,team_roster,session,flight,squat_pos,squat1,squat2,squat3,bench1,dead1\n"Smith, Jo",F,-63kg,Junior,raw,no,Session 1,A,2,100,105,"110-112.5",55,130\nExample Lifter 2,,,,,,,,,,,,60,\n'
+    await pg.fill('#csvIn',csv); await pg.click('[data-act=importPastedLifters]')
+    r=await E(pg,"""()=>{const j=state.lifters.find(l=>l.name==='Smith, Jo'),e=state.lifters.find(l=>l.name==='Example Lifter 2');return {j:j&&{sex:j.sex,cls:j.cls,div:j.division,roster:j.roster,sq:j.attempts.squat,pos:j.pos.squat},e:{bp:e.attempts.bench[0],sq:e.attempts.squat[0]}}}""")
+    check('CSV: quoted comma in name, class normalised, Junior -> Junior (20-23), roster no',r['j']=={'sex':'F','cls':'63','div':'Junior (20-23)','roster':False,'sq':['100','105','110-112.5'],'pos':'2'},r)
+    check('CSV: existing lifter updated, blanks left alone',r['e']=={'bp':'60','sq':'120'},r)
+    tsv='name\tbench2\nSmith, Jo\t57.5\n'; await pg.fill('#csvIn',tsv); await pg.click('[data-act=importPastedLifters]')
+    check('tab-separated paste (from Google Sheets)',await E(pg,"state.lifters.find(l=>l.name==='Smith, Jo').attempts.bench[1]")=='57.5')
+
+    # ================= 9. XSS safety =================
+    await E(pg,"()=>{state.lifters[0].name='<img src=x onerror=window.__x=1>';state.lifters[0].notes='\"><script>window.__x=2</script>';savePlan();render()}")
+    for t in ['Lifters','Timeline','Meet']: await pg.click(f'nav button:has-text("{t}")')
+    await E(pg,"document.getElementById('printArea').innerHTML=reportHTML()")
+    check('user text is escaped everywhere (no script runs)',await E(pg,"window.__x")is None)
+    await E(pg,"()=>{state.lifters[0].name='Example Lifter 1';state.lifters[0].notes='';savePlan()}")
+
+    # ================= 10. PDF + run-sheet CSV + offline copy =================
+    await pg.click('nav button:has-text("Save / Load")')
+    await E(pg,"document.getElementById('printArea').innerHTML=reportHTML();document.body.classList.add('printing')")
+    await pg.emulate_media(media='print'); await pg.pdf(path=str(WORK)+'/plan.pdf'); await pg.emulate_media(media='screen'); await E(pg,"document.body.classList.remove('printing')")
+    check('PDF generated',os.path.getsize(str(WORK)+'/plan.pdf')>20000)
+    async with pg.expect_download() as d: await pg.click('[data-act=downloadRunSheet]')
+    dl=await d.value; await dl.save_as(str(WORK)+'/run.csv'); rows=open(str(WORK)+'/run.csv').read().splitlines()
+    check('run-sheet CSV has lb column and rows',rows[0].startswith('Time,Lifter,Lift,Event,Weight (kg),lb') and len(rows)>40,rows[:2])
+    async with pg.expect_download() as d: await pg.click('[data-act=downloadOfflineCopy]')
+    dl=await d.value; await dl.save_as(str(WORK)+'/offline.html')
+    check('no JS errors in main flow',not errs,errs)
+    await ctx.close()
+
+    # offline copy opens from file:// in a clean browser
+    ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+    await pg.goto(f'file://{WORK}/offline.html'); await pg.wait_for_timeout(500)
+    check('offline .html copy opens with the plan inside',await E(pg,"state.lifters.length")==3 and not errs,errs)
+    html=open(str(WORK)+'/offline.html').read()
+    check('offline copy is self-contained (no external js/css)','src="js/' not in html and 'href="css/' not in html and html.count('<script')>=17)
+    await pg.click('nav button:has-text("Timeline")'); await pg.click('nav button:has-text("Save / Load")')
+    async with pg.expect_download() as d: await pg.click('[data-act=downloadOfflineCopy]')
+    dl=await d.value; await dl.save_as(str(WORK)+'/offline2.html')
+    p3=await page(ctx,errs); await p3.goto(f'file://{WORK}/offline2.html'); await p3.wait_for_timeout(400)
+    check('an offline copy made FROM an offline copy also works',await E(p3,"state.lifters.length")==3 and not errs,errs)
+    await ctx.close()
+
+    # ================= 11. upgrading OLD saved plans =================
+    ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+    await pg.goto(f'http://localhost:{PORT}/manifest.webmanifest'); await E(pg,f"localStorage.setItem('meetHandler.v1',{json.dumps(json.dumps(OLD_V1))})"); await pg.goto(URL); await pg.wait_for_timeout(500)
+    r=await E(pg,"""()=>{const l=state.lifters[0];return {v:state.version,name:l.name,cls:l.cls,q:l.quals,sets:l.warmups.squat.sets.length,bench:l.warmups.bench.sets.length,res:l.results.squat.length,
+      keep:l.myFutureField,top:state.someTopLevelThing,live:Object.keys(state.sessions[0].live),snap:!!localStorage.getItem('meetHandler.snap.pre-upgrade-v1')}}""")
+    check('v1 plan upgraded to v2',r['v']==2,r)
+    check('v1 data intact (name, attempts, manual QTs, custom warm-ups)',r['name']=='Old Lifter' and r['q']=={'collegiate':'590','rawNats':'640'} and r['sets']==2 and r['bench']==7,r)
+    check('old free-text class "83kg" kept as 83',r['cls']=='83')
+    check('new fields filled in (results, live)',r['res']==3 and r['live']==['squat','bench','dead'])
+    check('unknown fields preserved (forward compatible)',r['keep']=={'keep':'me'} and r['top']==[1,2,3],r)
+    check('pre-upgrade backup kept',r['snap'])
+    for t in ['Lifters','Meet','Timeline','Save / Load']: await pg.click(f'nav button:has-text("{t}")')
+    check('old plan renders on every tab without errors',not errs,errs)
+    stored=json.loads(await E(pg,"localStorage.getItem('meetHandler.v1')"))
+    check('upgraded plan saved back with unknown fields',stored['lifters'][0].get('myFutureField')=={'keep':'me'} and stored['version']==2)
+    await ctx.close()
+
+    # plan from a NEWER app version
+    ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+    newer=json.loads(json.dumps(OLD_V1)); newer['version']=7; newer['lifters'][0]['brandNew']={'x':1}
+    await pg.goto(f'http://localhost:{PORT}/manifest.webmanifest'); await E(pg,f"localStorage.setItem('meetHandler.v1',{json.dumps(json.dumps(newer))})"); await pg.goto(URL); await pg.wait_for_timeout(400)
+    check('newer-format plan loads with a notice',await pg.locator('text=made by a newer version').count()==1)
+    stored=json.loads(await E(pg,"localStorage.getItem('meetHandler.v1')"))
+    check('newer-format plan: version and unknown fields not lost',stored['version']==7 and stored['lifters'][0]['brandNew']=={'x':1},stored.get('version'))
+    await ctx.close()
+
+    # corrupt / weird data
+    for label,raw in [('garbage JSON','{not json'),('wrong types',json.dumps({"version":2,"lifters":[{"name":5,"attempts":{"squat":"200"},"warmups":{"squat":{"sets":"nope"}},"pos":None},None,"x"],"sessions":"bad","ui":None})),('empty object','{}'),('array','[]')]:
+        ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+        await pg.goto(f'http://localhost:{PORT}/manifest.webmanifest'); await E(pg,f"localStorage.setItem('meetHandler.v1',{json.dumps(raw)})"); await pg.goto(URL); await pg.wait_for_timeout(400)
+        for t in ['Lifters','Meet','Timeline','Save / Load']: await pg.click(f'nav button:has-text("{t}")')
+        check(f'survives {label}',not errs and await E(pg,"!!state&&Array.isArray(state.lifters)"),errs)
+        await ctx.close()
+
+    # ================= 12. two tabs stay in sync =================
+    ctx=await newctx(); errs=[]; p1=await page(ctx,errs); await p1.goto(URL); await p1.wait_for_timeout(300)
+    await p1.click('nav button:has-text("Save / Load")'); await p1.click('[data-act=loadExample]')
+    p2=await page(ctx,errs); await p2.goto(URL); await p2.wait_for_timeout(300)
+    await E(p1,"()=>{state.lifters[0].name='Edited in tab 1';savePlan()}"); await p2.wait_for_timeout(300)
+    check('second tab picks up changes from the first',await E(p2,"state.lifters[0].name")=='Edited in tab 1')
+    await ctx.close()
+
+    # ================= 13. offline + updates (service worker) =================
+    ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+    await pg.goto(URL); await pg.wait_for_timeout(300); await pg.click('nav button:has-text("Save / Load")'); await pg.click('[data-act=loadExample]')
+    await pg.wait_for_function("offlineStatus==='ready'",timeout=10000); await pg.reload(); await pg.wait_for_timeout(500)
+    check('service worker controls the page',await E(pg,"!!navigator.serviceWorker.controller"))
+    cached=await E(pg,"caches.open('mdh-v3').then(c=>c.keys()).then(k=>k.map(r=>new URL(r.url).pathname))")
+    check('service worker cached every app file',all(f'/{p}' in cached for p in ['css/styles.css','js/main.js','js/view-timeline.js','js/storage.js']),cached)
+    await ctx.set_offline(True); await pg.reload(); await pg.wait_for_timeout(600)
+    check('reload with no network: app + plan still there',await E(pg,"state.lifters.length")==2)
+    await ctx.set_offline(False)
+    # push an "update" to the site: must be picked up when online
+    s=open(f'{SITE}/js/storage.js').read().replace("const APP_VERSION = '","const APP_VERSION = 'UPDATED-"); open(f'{SITE}/js/storage.js','w').write(s)
+    await pg.reload(); await pg.wait_for_timeout(600)
+    check('updates pushed to the site reach an installed device when online',(await E(pg,"APP_VERSION")).startswith('UPDATED-'))
+    check('saved plan survives an app update',await E(pg,"state.lifters.length")==2)
+    await ctx.set_offline(True); await pg.reload(); await pg.wait_for_timeout(600)
+    check('offline after update serves the NEW version',(await E(pg,"APP_VERSION")).startswith('UPDATED-'))
+    await ctx.set_offline(False)
+    # dead venue wi-fi: network hangs -> cached copy within ~3 s
+    async def hang(route):
+        await asyncio.sleep(8); await route.continue_()
+    await ctx.route(f'http://localhost:{PORT}/index.html',hang)
+    t0=time.time(); await pg.reload(timeout=20000); dt=time.time()-t0
+    check(f'hanging network falls back to cache in ~3 s (took {dt:.1f}s)',dt<6 and await E(pg,"state.lifters.length")==2)
+    await ctx.unroute_all(behavior='ignoreErrors')
+    check('no JS errors in offline tests',not errs,errs)
+    await ctx.close()
+
+    # first visit ever on a slow network must still load (not an error page)
+    fresh_site()
+    ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+    await pg.goto(URL); await pg.wait_for_function("offlineStatus==='ready'",timeout=10000)
+    await E(pg,"caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))))")
+    async def slow(route):
+        await asyncio.sleep(4.5); await route.continue_()
+    await ctx.route(f'http://localhost:{PORT}/index.html',slow)
+    await pg.reload(timeout=20000); await pg.wait_for_timeout(300)
+    check('slow network with empty cache waits for the page instead of failing',await E(pg,"typeof state==='object'"))
+    await ctx.unroute_all(behavior='ignoreErrors')
+    await ctx.close()
+    await b.close()
+  srv.terminate()
+  bad=[r for r in results if not r[1]]
+  print(f'\n{len(results)-len(bad)}/{len(results)} passed')
+  for r in bad: print('FAILED:',r[0],r[2])
+  return bad
+if __name__ == '__main__':
+    try:
+        failed = asyncio.run(main())
+    finally:
+        srv.terminate()              # always stop the test web server
+        shutil.rmtree(WORK, ignore_errors=True)
+    sys.exit(1 if failed else 0)

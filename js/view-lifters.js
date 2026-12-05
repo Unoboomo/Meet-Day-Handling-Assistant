@@ -1,0 +1,252 @@
+'use strict';
+/* =====================================================================
+   view-lifters.js: the Lifters tab.
+   Roster on the left; for the selected lifter: details, attempts (with
+   meet-day ✓/✗), totals & qualifying, and a warm-up card per lift.
+   ===================================================================== */
+
+function viewLifters() {
+  const lifter = currentLifter();
+  const roster = rosterHTML();
+  if (!lifter) {
+    return `<div class="layout">${roster}<div class="card empty"><p><b>No lifters yet.</b></p>
+      <p>Add one on the left, paste them from a spreadsheet under <b>Save / Load</b>, or load the example data there to try things out.</p></div></div>`;
+  }
+  const times = attemptTimes(lifter);
+  return `<div class="layout">${roster}<div>
+    ${lifterInfoCard(lifter, times)}
+    ${attemptsCard(lifter, times)}
+    ${totalsCard(lifter)}
+    ${LIFTS.map(L => warmupCard(lifter, L, times)).join('')}
+  </div></div>`;
+}
+
+/* ---------- Roster (left column) ---------- */
+
+function rosterHTML() {
+  const items = state.lifters.map(l => {
+    const cls = l.cls ? ` · ${esc(l.sex)} ${esc(l.cls)}kg` : '';
+    const openers = LIFTS.map(L => formatRange(parseAttempt(l.attempts[L][0]))).join(' / ');
+    return `<button class="ros ${l.id === state.ui.sel ? 'on' : ''}" data-act="selectLifter" data-id="${l.id}">
+      <b>${esc(l.name || 'Unnamed')}</b><span>${esc(sessionOf(l)?.name || '')} · Flight ${esc(l.flight)}${cls}</span><span>${openers}</span></button>`;
+  }).join('');
+  return `<aside class="roster">${items}<button class="btn pri" data-act="addLifter" style="width:100%;margin-top:4px">+ Add lifter</button></aside>`;
+}
+
+/* ---------- Lifter details ---------- */
+
+function lifterInfoCard(l, times) {
+  const session = sessionOf(l);
+  return `<div class="card">
+    <div class="card-h"><h2>Lifter</h2><div class="actions">
+      ${button('Duplicate', 'duplicateLifter', {}, 'btn sm')}${button('Delete', 'deleteLifter', {}, 'btn sm danger')}</div></div>
+    ${times ? '' : `<div class="warnbox">Times can't be calculated yet. Check that this lifter's flight exists in the session and that the session has a start time (Meet &amp; Flights tab).</div>`}
+    <div class="grid">
+      <label>Name ${field('lifter', 'name', l.name, { mode: 'text' })}</label>
+      <label>Sex ${dropdown('lifter', 'sex', l.sex, [['', '— choose —'], ['F', 'Female'], ['M', 'Male']])}</label>
+      <label>Weight class ${dropdown('lifter', 'cls', l.cls, weightClassChoices(l))}</label>
+      <label>Division ${dropdown('lifter', 'division', l.division, divisionChoices(l))}</label>
+      <label>Equipment ${dropdown('lifter', 'equip', l.equip, [['raw', 'Raw'], ['equipped', 'Equipped']])}</label>
+      <div style="padding-top:18px">${checkbox('lifter', 'roster', l.roster, 'On team scoring roster')}</div>
+      <label>Session ${dropdown('lifter', 'sessionId', l.sessionId, state.sessions.map(s => [s.id, s.name]))}</label>
+      <label>Flight ${dropdown('lifter', 'flight', l.flight, flightChoices(l, session))}</label>
+    </div>
+    <div class="row" style="margin-top:12px;margin-bottom:0">
+      ${LIFTS.map(L => `<label style="min-width:110px;max-width:130px">${LIFT_NAME[L]} order # ${field('lifter', 'pos.' + L, l.pos[L], { mode: 'numeric' })}</label>`).join('')}
+      <span class="hint" style="flex:1;min-width:220px">Where they fall in the flight's lifting order (1 = first). Order goes by attempt weight, so it can differ per lift.</span>
+    </div>
+    <label style="margin-top:12px">Notes ${field('lifter', 'notes', l.notes, { mode: 'text', placeholder: 'cues, rack heights, gear…' })}</label>
+  </div>`;
+}
+
+/** Weight classes for the lifter's sex, plus their current value if it isn't one. */
+function weightClassChoices(l) {
+  const choices = (WEIGHT_CLASSES[l.sex] || []).map(c => [c, c.endsWith('+') ? `${c} kg` : `-${c} kg`]);
+  if (l.cls && !choices.some(([v]) => v === l.cls)) choices.unshift([l.cls, `${l.cls} (not a class for this sex)`]);
+  return [['', '— choose —'], ...choices];
+}
+
+function divisionChoices(l) {
+  const choices = nationalsDivisions(l.sex, l.equip).map(d => [d, d]);
+  if (l.division && !choices.some(([v]) => normalizeDivision(v) === normalizeDivision(l.division))) {
+    choices.unshift([l.division, `${l.division} (not on sheet)`]);
+  }
+  return choices;
+}
+
+function flightChoices(l, session) {
+  const choices = session.flights.map(f => [f.name, 'Flight ' + f.name]);
+  if (!session.flights.some(f => f.name === l.flight)) choices.unshift([l.flight, `${l.flight} (not in this session)`]);
+  return choices;
+}
+
+/* ---------- Attempts with meet-day results ---------- */
+
+function attemptsCard(l, times) {
+  const P = projection(l);
+  const rows = LIFTS.map(L => `<tr class="lift-${L}">
+      <th scope="row">${LIFT_NAME[L]}${liftSummary(P.per[L])}</th>
+      ${[0, 1, 2].map(n => attemptCell(l, L, n, times)).join('')}
+    </tr>`).join('');
+  return `<div class="card">
+    <h2>Attempt selections <span class="hint">(${meetUnit()}; single numbers or ranges like 200-205)</span></h2>
+    <p class="hint" style="margin-top:-4px">On meet day: tap ✓ or ✗ after each attempt, and type the weight actually taken if it differs from the plan or the plan was a range. Totals below update from real results.</p>
+    <div class="tw"><table class="att"><thead><tr><th></th>${ORDINAL.map(o => `<th>${o}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></div></div>`;
+}
+
+function liftSummary(p) {
+  if (p.made != null) return `<div class="sub">best ${formatWeight(p.made)}${otherUnitHTML(p.made)}</div>`;
+  if (p.bombed) return '<div class="sub" style="color:var(--bad)">no lift made</div>';
+  return '';
+}
+
+function attemptCell(l, L, n, times) {
+  const planned = parseAttempt(l.attempts[L][n]);
+  const unreadable = l.attempts[L][n] && !planned;
+  const result = l.results[L][n];
+  const taken = toNumber(result.w);
+  // "good" but we can't tell the weight: plan was a range (or empty) and nothing typed in "taken"
+  const needsWeight = result.res === 'good' && taken == null && (!planned || planned.lo !== planned.hi);
+
+  const notes = [
+    times ? '~' + formatTime(times[L][n]) : '',
+    planned ? otherUnitRangeText(planned) : '',
+    taken != null ? 'taken ' + otherUnitText(taken) : '',
+    unreadable ? 'can’t read this' : '',
+    needsWeight ? '<b style="color:var(--warn)">enter weight taken</b>' : '',
+  ].filter(Boolean).join(' · ');
+
+  const resultButton = (value, symbol, title) =>
+    `<button class="rb ${value} ${result.res === value ? 'on' : ''}" title="${title}" data-act="markResult" data-l="${L}" data-n="${n}" data-v="${value}">${symbol}</button>`;
+
+  return `<td class="${result.res ? 'res-' + result.res : ''}">
+    ${field('lifter', `attempts.${L}.${n}`, l.attempts[L][n], { placeholder: n === 0 ? 'opener' : '', invalid: unreadable })}
+    <div class="resrow">
+      ${field('lifter', `results.${L}.${n}.w`, result.w, { placeholder: planned ? 'taken: ' + formatWeight(planned.lo) : 'taken' })}
+      ${resultButton('good', '✓', 'Good lift')}${resultButton('miss', '✗', 'No lift')}
+    </div>
+    <div class="sub">${notes}</div></td>`;
+}
+
+/* ---------- Totals & qualifying ---------- */
+
+function totalsCard(l) {
+  const unit = meetUnit();
+  const planned = plannedTotals(l);
+  const P = projection(l);
+  const qCol = effectiveQualifying(l, 'col').value;
+  const qNat = effectiveQualifying(l, 'nat').value;
+
+  // Deadlift needed if they make their planned 2nds / 3rds on squat and bench
+  const plannedNeed = (q, n) => {
+    const sq = parseAttempt(l.attempts.squat[n]), bp = parseAttempt(l.attempts.bench[n]);
+    const v = deadliftNeeded(q, sq?.lo, bp?.lo);
+    return v == null ? '—' : formatWeight(v) + otherUnitHTML(v);
+  };
+  // Same, from what actually happened (+ the plan for anything not lifted yet)
+  const liveNeed = q => {
+    const v = deadliftNeeded(q, P.per.squat.lo, P.per.bench.lo);
+    return v == null ? '—' : `${formatWeight(v)} ${unit}${otherUnitHTML(v)}`;
+  };
+
+  const sheetError = state.qt?.error && !state.qt?.data
+    ? `<div class="warnbox">${esc(state.qt.error)}. Qualifying totals will fill in once the USAPL sheet loads (Meet &amp; Flights tab → Refresh), or type them in as overrides.</div>` : '';
+
+  const plannedRows = ['Openers', '2nd attempts', '3rd attempts'].map((label, n) => `<tr>
+      <td>${label}</td>
+      <td class="num"><b>${formatRange(planned[n])}</b> <span class="hint">${planned[n] ? otherUnitRangeText(planned[n]) : ''}</span></td>
+      <td>${qualifyBadge(planned[n], qCol)}</td><td>${qualifyBadge(planned[n], qNat)}</td></tr>`).join('');
+
+  const liveRows = !P.any ? '' : `
+    <tr class="live-row"><td><b>Live projection</b><div class="sub">lifts made so far + the rest of the plan made</div></td>
+      <td class="num"><b>${P.total === BOMBED ? '—' : formatRange(P.total)}</b>${P.total === BOMBED ? '' : otherUnitRangeHTML(P.total)}
+        <div class="sub">banked ${formatWeight(P.banked)}${otherUnitHTML(P.banked)}</div></td>
+      <td>${qualifyBadge(P.total, qCol)}</td><td>${qualifyBadge(P.total, qNat)}</td></tr>
+    <tr class="live-row"><td colspan="2" class="hint">Deadlift needed given squat ${formatWeight(P.per.squat.lo)} + bench ${formatWeight(P.per.bench.lo)}
+        ${P.per.squat.done && P.per.bench.done ? '(both done)' : '(incl. planned attempts still to come)'}</td>
+      <td><b>${liveNeed(qCol)}</b></td><td><b>${liveNeed(qNat)}</b></td></tr>`;
+
+  return `<div class="card"><h2>Totals &amp; qualifying</h2>
+    ${sheetError}
+    <div class="row" style="align-items:flex-start">
+      ${qualifyingBox(l, 'col', 'quals.collegiate', 'Collegiate Nats')}
+      ${qualifyingBox(l, 'nat', 'quals.rawNats', nationalsLabel(l))}
+    </div>
+    <div class="tw"><table><thead><tr><th>If they make all…</th><th class="num">Total</th><th>Collegiate Nats</th><th>${nationalsLabel(l)}</th></tr></thead><tbody>
+      ${plannedRows}
+      <tr><td colspan="2" class="hint">Deadlift needed after making SQ+BP 2nds / 3rds (low end)</td>
+        <td>${plannedNeed(qCol, 1)} / ${plannedNeed(qCol, 2)}</td><td>${plannedNeed(qNat, 1)} / ${plannedNeed(qNat, 2)}</td></tr>
+      ${liveRows}
+    </tbody></table></div></div>`;
+}
+
+/** Big number for one qualifying total + where it came from + override box. */
+function qualifyingBox(l, which, path, label) {
+  const q = effectiveQualifying(l, which);
+  const fromSheet = sheetQualifying(l)[which];
+  const placeholder = typeof fromSheet === 'number' ? 'sheet: ' + formatWeight(kgToMeetUnit(fromSheet)) : '';
+  const current = which === 'col' ? l.quals.collegiate : l.quals.rawNats;
+  return `<div class="qt-box">
+    <div class="hint" style="font-weight:600">${label} qualifying total</div>
+    <div class="big">${q.value != null ? `${formatWeight(q.value)} ${meetUnit()}${otherUnitHTML(q.value)}` : '—'}</div>
+    <div class="hint">${qualifyingSourceText(l, which)}</div>
+    <label style="margin-top:6px">Override <span class="hint">(leave blank to use the sheet)</span>
+      ${field('lifter', path, current, { placeholder })}</label></div>`;
+}
+
+/* ---------- Warm-ups ---------- */
+
+function warmupCard(l, L, times) {
+  const plan = l.warmups[L];
+  const calc = computeWarmups(l, L, times);
+  const opener = attemptWeight(l, L, 0);
+  const baseAttempt = plan.base !== 'custom' ? attemptWeight(l, plan.base, 0) : null;
+  const baseIsRange = baseAttempt && baseAttempt.lo !== baseAttempt.hi;
+  const unit = meetUnit();
+
+  const rows = calc.sets.map((set, i) => warmupRow(l, L, i, set)).join('');
+  const openerRow = `<tr class="opener"><td>→</td><td colspan="4">Opener</td>
+    <td>${formatRange(opener)}${opener ? ' ' + unit + otherUnitRangeHTML(opener) : ''}</td>
+    <td>${opener ? platesPerSide(opener.lo) : ''}</td><td>${formatTime(calc.opener)}</td><td></td><td></td></tr>`;
+
+  return `<div class="card wu lift-${L}">
+    <div class="card-h"><h3>${LIFT_NAME[L]} warm-ups</h3><div class="actions">
+      ${button('Apply to all lifters', 'applyWarmupsToAll', { l: L }, 'btn sm')}
+      ${button('Reset to default', 'resetWarmups', { l: L }, 'btn sm')}</div></div>
+    <div class="row">
+      <label>Percentages based on ${dropdown('lifter', `warmups.${L}.base`, plan.base,
+        [['squat', 'Squat opener'], ['bench', 'Bench opener'], ['dead', 'Deadlift opener'], ['custom', 'A weight I enter']])}</label>
+      ${plan.base === 'custom' ? `<label>Base weight (${unit}) ${field('lifter', `warmups.${L}.custom`, plan.custom)}</label>` : ''}
+      ${baseIsRange ? `<label>Opener is a range — use ${dropdown('lifter', `warmups.${L}.basis`, plan.basis, [['low', 'Low end'], ['mid', 'Middle'], ['high', 'High end']])}</label>` : ''}
+      <div class="hint" style="padding-bottom:7px">Base: <b>${calc.base != null ? formatWeight(calc.base) + ' ' + unit : '—'}</b>${otherUnitHTML(calc.base)}
+        ${calc.opener != null ? ` · Opener at <b>~${formatTime(calc.opener)}</b>` : ''}</div>
+    </div>
+    <div class="tw"><table class="wut"><thead><tr>
+      <th>#</th><th>% of base</th><th>or fixed</th><th>Reps</th>
+      <th title="Start of this set to start of the next set. On the last set: time from final warm-up to the opener.">Rest → next (min)</th>
+      <th>Weight</th><th>Plates / side</th><th>Time</th><th>Before opener</th><th></th></tr></thead>
+      <tbody>${rows}${openerRow}</tbody></table></div>
+    <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      ${button('+ Add set', 'addWarmupSet', { l: L }, 'btn sm')}
+      <span class="hint">“or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit}; plates assume a ${formatWeight(barWeight())} ${unit} bar, no collars.</span>
+    </div></div>`;
+}
+
+function warmupRow(l, L, i, set) {
+  const raw = l.warmups[L].sets[i];
+  const path = `warmups.${L}.sets.${i}`;
+  const showPct = set.pctOfBase != null && String(raw.fixed).trim();
+  return `<tr>
+    <td>${i + 1}</td>
+    <td>${field('lifter', path + '.pct', raw.pct, { placeholder: '%' })}</td>
+    <td>${field('lifter', path + '.fixed', raw.fixed, { mode: 'text', placeholder: '—' })}</td>
+    <td>${field('lifter', path + '.reps', raw.reps, { mode: 'numeric' })}</td>
+    <td>${field('lifter', path + '.rest', raw.rest)}</td>
+    <td class="cw">${set.weight != null ? `${formatWeight(set.weight)} ${meetUnit()} × ${esc(raw.reps)}${otherUnitHTML(set.weight)}` : '—'}
+      ${showPct ? `<div class="sub">${Math.round(set.pctOfBase)}%</div>` : ''}</td>
+    <td>${platesPerSide(set.weight)}</td>
+    <td><b>${formatTime(set.time)}</b></td>
+    <td class="hint">${set.attemptsBefore != null ? `≈${set.attemptsBefore} att · ${Math.round(set.minutesBefore)} min` : ''}</td>
+    <td><button class="x" title="Remove set" data-act="removeWarmupSet" data-l="${L}" data-i="${i}">×</button></td></tr>`;
+}
