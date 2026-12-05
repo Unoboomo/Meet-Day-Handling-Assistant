@@ -1,7 +1,10 @@
 'use strict';
 /* =====================================================================
-   report.js: the printable plan ("Save full plan as PDF"):
-   schedule, one page per lifter, then the combined run sheet.
+   report.js: the printable plans.
+     reportHTML()        full plan: schedule, one page per lifter (with times,
+                         order, rack heights, results), then the run sheet.
+     preMeetReportHTML() before weigh-ins: what you can plan ahead, with no
+                         clock times, lifting order, rack heights or results.
    ===================================================================== */
 
 function reportHTML() {
@@ -82,4 +85,58 @@ function reportRunSheet() {
     <td>${eventPlates(e)}</td><td>${e.kind !== 'att' ? `≈${e.attemptsBefore} att` : ''}</td></tr>`).join('');
   return `<div class="pb"><h2>Run sheet (all lifters)</h2>
     <table><thead><tr><th>Time</th><th>Lifter</th><th>Event</th><th>Weight</th><th>Plates/side</th><th>Before opener</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- Pre-meet plan (before weigh-ins) ---------- */
+
+function preMeetReportHTML() {
+  const m = state.meet;
+  const date = m.date ? new Date(m.date + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
+  return `<div class="rep">
+    <h1>${esc(m.name || 'Meet plan')}: pre-meet plan</h1>
+    <div class="hint">${esc(date)}${date ? ' · ' : ''}Times, lifting order and rack heights are set at weigh-ins. · Printed ${new Date().toLocaleDateString()}</div>
+    ${state.lifters.map((l, i) => preMeetLifter(l, i)).join('')}
+  </div>`;
+}
+
+function preMeetLifter(l, index) {
+  const details = [l.sex, l.cls ? l.cls + 'kg' : '', l.division, l.equip, l.roster ? 'team roster' : ''].filter(Boolean).map(esc).join(' ');
+  return `<div class="${index ? 'pb' : ''}">
+    <h2>${esc(l.name)} <span class="hint">${details} · ${esc(sessionOf(l).name)} · Flight ${esc(l.flight)}</span></h2>
+    ${l.notes ? `<div class="hint">Notes: ${esc(l.notes)}</div>` : ''}
+    ${preMeetAttempts(l)}${reportTotals(l)}${LIFTS.map(L => preMeetWarmups(l, L)).join('')}</div>`;
+}
+
+/** Planned attempts only: no times, no results. */
+function preMeetAttempts(l) {
+  const cell = (L, n) => {
+    const planned = parseAttempt(l.attempts[L][n]);
+    return `<td><b>${formatRange(planned)}</b>${otherUnitRangeHTML(planned)}</td>`;
+  };
+  return `<table><thead><tr><th></th>${ORDINAL.map(o => `<th>${o}</th>`).join('')}</tr></thead><tbody>
+    ${LIFTS.map(L => `<tr><th>${LIFT_NAME[L]}</th>${[0, 1, 2].map(n => cell(L, n)).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+/** Warm-up sets with weights, plates and rest between sets: no clock times. */
+function preMeetWarmups(l, L) {
+  const calc = computeWarmups(l, L, null);             // null: don't schedule, just weights
+  const plan = l.warmups[L];
+  const opener = parseAttempt(l.attempts[L][0]);
+  const stretchMin = toNumber(plan.stretchMin) || 0;
+  const stretch = stretchMin > 0 ? `<tr><td>–</td><td colspan="3"><b>Stretching / mobility · ${formatWeight(stretchMin)} min</b>
+      ${plan.stretchNotes ? `<span class="hint">${esc(plan.stretchNotes)}</span>` : ''}</td><td>then set 1</td></tr>` : '';
+  const rows = calc.sets.map((s, i) => {
+    const last = i === calc.sets.length - 1;
+    const pct = s.pctOfBase != null ? Math.round(s.pctOfBase) + '%' : '';
+    return `<tr><td>${i + 1}</td>
+      <td><b>${formatWeight(s.weight)} × ${esc(s.reps)}</b>${otherUnitHTML(s.weight)}</td>
+      <td class="hint">${pct}</td><td>${platesPerSide(s.weight)}</td>
+      <td>${formatWeight(s.rest)} min ${last ? 'to opener' : 'to next'}</td></tr>`;
+  }).join('');
+  return `<div class="lift-${L}">
+    <h3>${LIFT_NAME[L]} warm-ups <span class="hint">(base ${formatWeight(calc.base)} ${meetUnit()} / ${otherUnitText(calc.base)})</span></h3>
+    <table><thead><tr><th>#</th><th>Weight</th><th>% of base</th><th>Plates/side</th><th>Rest</th></tr></thead><tbody>
+      ${stretch}${rows}
+      <tr><td>→</td><td><b>Opener ${formatRange(opener)}</b>${otherUnitRangeHTML(opener)}</td><td></td><td>${opener ? platesPerSide(opener.lo, true) : ''}</td><td></td></tr>
+    </tbody></table></div>`;
 }

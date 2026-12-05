@@ -146,7 +146,8 @@ const ACTIONS = {
 
   /* ----- printing & files ----- */
   printPage() { window.print(); return false; },
-  printPlan() { printPlan(); return false; },
+  printPlan() { printPlan('full'); return false; },
+  printPreMeetPlan() { printPlan('premeet'); return false; },
   downloadOfflineCopy() { downloadOfflineCopy(); return false; },
   downloadRunSheet() { downloadFile(`run-sheet-${fileDate()}.csv`, runSheetCSV(), 'text/csv'); return false; },
   downloadLiftersCSV() { downloadFile('lifters.csv', liftersCSV(), 'text/csv'); return false; },
@@ -250,8 +251,9 @@ async function loadSiteData() {
 }
 
 /** Fill the hidden print area with the full plan and open the print dialog. */
-function printPlan() {
-  document.getElementById('printArea').innerHTML = reportHTML();
+/** kind: 'full' (everything) or 'premeet' (before weigh-ins: no times, order or rack heights). */
+function printPlan(kind = 'full') {
+  document.getElementById('printArea').innerHTML = kind === 'premeet' ? preMeetReportHTML() : reportHTML();
   document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);

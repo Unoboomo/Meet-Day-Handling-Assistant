@@ -33,11 +33,14 @@ function backupFilesCard() {
   return `<div class="card"><h2>Offline backups (in case the site is down)</h2>
     <p class="hint">Make these the night before, and again after any last-minute attempt changes.</p>
     <div class="row" style="margin-bottom:6px">
-      ${button('Print / Save full plan as PDF', 'printPlan', {}, 'btn pri')}
+      ${button('Pre-meet plan (PDF)', 'printPreMeetPlan', {}, 'btn pri')}
+      ${button('Full plan with times (PDF)', 'printPlan', {}, 'btn pri')}
       ${button('Download offline copy (.html)', 'downloadOfflineCopy', {}, 'btn pri')}
       ${button('Run sheet (.csv)', 'downloadRunSheet')}</div>
     <ul class="hint" style="margin:0;padding-left:18px">
-      <li><b>PDF</b>: in the print dialog choose "Save as PDF". One page per lifter (attempts, totals, warm-ups with times and plates), then the run sheet.</li>
+      <li><b>Pre-meet plan</b>: for before weigh-ins. One page per lifter with attempts, totals and warm-ups (weights, plates, rest between sets, stretching), but no clock times, lifting order or rack heights.</li>
+      <li><b>Full plan with times</b>: everything, for after weigh-ins: warm-up and attempt times, lifting order, rack heights, then the run sheet.</li>
+      <li>For either PDF, choose "Save as PDF" in the print dialog.</li>
       <li><b>Offline copy</b>: one file with the whole app and your current plan inside. Opens in any browser with no internet and stays editable.</li>
       <li><b>Run sheet CSV</b>: every warm-up and attempt in time order, for Excel, Google Sheets or Numbers.</li>
     </ul></div>`;

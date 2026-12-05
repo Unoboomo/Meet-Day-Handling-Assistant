@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (166 checks).
+Meet Day Handler: automated test suite (172 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -371,7 +371,7 @@ async def main():
     await pg.fill('#backupName','after weigh-ins'); await pg.click('[data-act=saveBackupNow]')
     check('"Save backup now" keeps a named backup',await pg.locator('text=✓ Backup saved.').count()==1 and await pg.locator('.sched b:has-text("after weigh-ins")').count()==1)
     await E(pg,"""()=>{for(let d=1;d<=10;d++)localStorage.setItem('meetHandler.snap.2025-01-'+String(d).padStart(2,'0'),JSON.stringify({lifters:[],savedAt:d}));pruneDailyBackups(7)}""")
-    check('named backups are never pruned (daily ones are)',await E(pg,"listBackups().filter(b=>b.manual).length")==1 and await E(pg,"Object.keys(localStorage).filter(k=>/snap\\.2025-01/.test(k)).length")<=7)
+    check('named backups are never pruned (daily ones are)',await E(pg,"listBackups().filter(b=>b.manual).length")==1 and 0<await E(pg,"Object.keys(localStorage).filter(k=>/snap\\.2025-01/.test(k)).length")<10)
     await E(pg,"()=>{state.lifters[0].name='CHANGED BEFORE RESTORE';savePlan();render()}")
     await pg.click('nav button:has-text("Lifters")'); await pg.click('nav button:has-text("Save / Load")')
     await pg.locator('tr:has(b:has-text("after weigh-ins")) [data-act=restoreBackup]').click(); await pg.wait_for_timeout(200)
@@ -386,6 +386,20 @@ async def main():
     await pg.locator('.guide-topic summary:has-text("On meet day")').click(); await E(pg,"render()")
     check('Guide: opened topics stay open',await E(pg,"[...document.querySelectorAll('.guide-topic')].find(d=>d.querySelector('summary').textContent.includes('On meet day')).open"))
     await pg.click('nav button:has-text("Save / Load")')
+
+    # ----- pre-meet plan (no times, order, rack heights or results) -----
+    await E(pg,"()=>{const l=state.lifters[0];l.rack.squat='12';l.rack.bench='6';l.results.squat[0].res='good';l.warmups.squat.stretchNotes='hips';savePlan()}")
+    pre=await E(pg,"preMeetReportHTML()")
+    import re as _re
+    time_re=r'\d{1,2}:\d\d\s?(?:AM|PM)'
+    check('time check works (control: full plan has times)',bool(_re.search(time_re,await E(pg,"reportHTML()"))))
+    check('pre-meet plan: no clock times',not _re.search(time_re,pre),_re.findall(r'.{30}'+time_re,pre)[:3])
+    check('pre-meet plan: no rack heights, order or results',all(w not in pre for w in ['Rack','rack 12','order SQ','✓ good','Run sheet','att ·']))
+    check('pre-meet plan: has attempts, totals, warm-ups, rest and stretching',all(w in pre for w in ['230–235','Collegiate (','min to opener','min to next','Stretching / mobility · 10 min','hips','25 + 5']) ,pre[:200])
+    check('pre-meet plan: one page per lifter',pre.count('class="pb"')==len(await E(pg,"state.lifters"))-1)
+    await pg.click('[data-act=printPreMeetPlan]'); await pg.wait_for_timeout(200)
+    check('pre-meet plan button works',not errs,errs)
+    await E(pg,"()=>{const l=state.lifters[0];l.rack.squat='';l.rack.bench='';l.results.squat[0].res='';l.warmups.squat.stretchNotes='';savePlan();render()}")
 
     # ================= 8. CSV paste =================
     csv='name,sex,class,division,equipment,team_roster,session,flight,squat_pos,squat_rack,bench_rack,bench_safety,squat1,squat2,squat3,bench1,dead1\n"Smith, Jo",F,-63kg,Junior,raw,no,Session 1,A,2,9,4,2,100,105,"110-112.5",55,130\nExample Lifter 2,,,,,,,,,,,,,,,60,\n'

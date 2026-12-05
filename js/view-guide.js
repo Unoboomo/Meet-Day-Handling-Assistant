@@ -123,7 +123,8 @@ const GUIDE_TOPICS = [
         <li><b>Save backup now</b> (Save / Load → Backups) keeps a named copy, e.g. "after weigh-ins". Named backups are never deleted automatically.
           The app also keeps one automatic copy per day (last 7 days) and one before every import or erase.</li>
         <li><b>Export plan (.json)</b> saves a file you can import on another device. Backups only live in this browser, so export a file too.</li>
-        <li><b>The night before:</b> make a <b>PDF</b> (one page per lifter + run sheet) and an <b>offline copy (.html)</b>, a single file that works with no internet.</li>
+        <li><b>Before the meet:</b> the <b>Pre-meet plan (PDF)</b> has attempts, totals and warm-ups without times, order or rack heights, which aren't known until weigh-ins.</li>
+        <li><b>After weigh-ins:</b> make the <b>Full plan with times (PDF)</b> and an <b>offline copy (.html)</b>, a single file that works with no internet.</li>
         <li><b>Install it:</b> iPhone: Safari → Share → Add to Home Screen. Android: Chrome menu → Install app. It then opens with no signal.
           On iPhone the installed app keeps its <i>own</i> saved plan, separate from Safari's: plan inside the app, or export/import between them.</li>
         <li>Open the site once with signal after any update so your phone picks up the new version.</li>
