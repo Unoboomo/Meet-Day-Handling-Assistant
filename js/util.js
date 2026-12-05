@@ -136,5 +136,6 @@ function downloadFile(name, text, type) {
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  // iPhone Safari opens the file asynchronously; freeing the link after 1 s could break the download.
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }

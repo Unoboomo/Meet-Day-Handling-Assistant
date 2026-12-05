@@ -188,7 +188,12 @@ function overlapsCard(pairs) {
 const CHART = { pxPerMinute: 7, labelWidth: 130, tickMinutes: 15 };
 
 function chartCard(events) {
-  const { pxPerMinute, labelWidth, tickMinutes } = CHART;
+  const { labelWidth } = CHART;
+  // Normal days: 15-minute ticks at 7 px/min. Very long spans (usually a typo in the settings)
+  // get coarser ticks and a squeezed scale, so the page never has to draw a mile-wide chart.
+  const span = events[events.length - 1].t - events[0].t;
+  const tickMinutes = span <= 12 * 60 ? CHART.tickMinutes : span <= 48 * 60 ? 60 : Math.ceil(span / 150 / 1440) * 1440;   // ≤ ~150 ticks
+  const pxPerMinute = Math.min(CHART.pxPerMinute, 16000 / Math.max(span, 1));
   const first = Math.floor((events[0].t - 5) / tickMinutes) * tickMinutes;
   const last = Math.ceil((events[events.length - 1].t + 5) / tickMinutes) * tickMinutes;
   const x = t => labelWidth + (t - first) * pxPerMinute;
@@ -220,7 +225,7 @@ function chartRow(lifter, events, x) {
     return `<div class="g-band lift-${L}" style="left:${x(ev[0].t)}px;width:${width}px"></div>`;
   }).join('');
   const stretches = events.filter(e => e.kind === 'stretch').map(e =>
-    `<div class="g-stretch lift-${e.L}" data-act="showEvent" data-ev="${esc(eventKey(e))}" style="left:${x(e.t)}px;width:${Math.max(4, e.minutes * CHART.pxPerMinute)}px"
+    `<div class="g-stretch lift-${e.L}" data-act="showEvent" data-ev="${esc(eventKey(e))}" style="left:${x(e.t)}px;width:${Math.max(4, x(e.t + e.minutes) - x(e.t))}px"
       title="${esc(`${lifter.name} · ${eventLabel(e)}${e.notes ? ' · ' + e.notes : ''} · ${formatTime(e.t)}`)}"></div>`).join('');
   const marks = events.filter(e => e.kind !== 'stretch').map(e => {
     const tip = esc(`${lifter.name} · ${eventLabel(e)}${e.rack ? ' · ' + e.rack : ''} · ${eventWeightText(e)} · ${formatTime(e.t)}`);
@@ -275,7 +280,7 @@ function eventPopupHTML() {
   }
   if (e.kind === 'wu') {
     const total = lifter.warmups[e.L].sets.length;
-    const rest = toNumber(lifter.warmups[e.L].sets[e.i]?.rest) || 0;
+    const rest = Math.max(0, toNumber(lifter.warmups[e.L].sets[e.i]?.rest) || 0);
     rows.push(['Set', `${e.i + 1} of ${total} · then ${formatWeight(rest)} min rest${e.i === total - 1 ? ' before the opener' : ''}`]);
   }
   if (e.kind !== 'att') rows.push(['Before opener', `≈${e.attemptsBefore} attempts · ${Math.round(e.minutesBefore)} min`]);

@@ -253,6 +253,7 @@ tr.live-row { background: #fefce8; }
 @media print {
   /* "Save full plan as PDF" adds body.printing and prints only #printArea */
   body.printing header, body.printing nav, body.printing main { display: none !important; }
+  #popup { display: none !important; }
   body.printing #printArea { display: block; }
   .rep tr { break-inside: avoid; }
   .lift-squat h3, .lift-bench h3, .lift-dead h3 { color: var(--c); }

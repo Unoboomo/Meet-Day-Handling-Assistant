@@ -336,10 +336,11 @@ function afterFieldChange(scope, path, value, previous) {
     if (!s.flights.some(f => f.name === lifter.flight)) lifter.flight = s.flights[0]?.name || '';
   }
   if (scope === 'meet' && path === 'unit') swapUnitDefaults(value);
-  if (scope.startsWith('s:') && /^flights\.\d+\.name$/.test(path)) {
-    // renaming a flight: move its lifters along with it
-    const s = scopeObject(scope);
-    for (const l of state.lifters) if (l.sessionId === s.id && l.flight === previous) l.flight = value;
+  if (scope.startsWith('s:') && /^flights\.\d+\.name$/.test(path) && renameGroup) {
+    // renaming a flight: move the lifters who were in it when you started editing, and only them.
+    // (Matching by the old name would grab another flight's lifters if the name passes through
+    // theirs while you type, e.g. renaming "B" to "AB" goes "B" → "" → "A" → "AB".)
+    for (const l of state.lifters) if (renameGroup.has(l.id)) l.flight = value;
   }
 }
 
@@ -350,14 +351,22 @@ function swapUnitDefaults(unit) {
   else { if (m.bar === '45') m.bar = '20'; if (m.roundTo === '5') m.roundTo = '2.5'; }
 }
 
-/** Value a field had when you started editing it (for flight renames). */
+/** Value a field had when you started editing it. */
 let valueOnFocus = null;
+/** When editing a flight's name: ids of the lifters in that flight at that moment. */
+let renameGroup = null;
 
 function onFieldFocus(e) {
   const el = e.target;
   if (!el.dataset?.k) return;
   const obj = scopeObject(el.dataset.scope);
   valueOnFocus = obj ? el.dataset.k.split('.').reduce((o, k) => o?.[k], obj) : null;
+  renameGroup = null;
+  const m = el.dataset.scope?.startsWith('s:') && el.dataset.k.match(/^flights\.(\d+)\.name$/);
+  if (m && obj) {
+    const name = obj.flights[+m[1]]?.name;
+    renameGroup = new Set(state.lifters.filter(l => l.sessionId === obj.id && l.flight === name).map(l => l.id));
+  }
 }
 
 /** Typing fires 'input' on every key; dropdowns/checkboxes/pickers are handled once, on 'change'. */

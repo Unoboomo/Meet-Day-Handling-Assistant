@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (209 checks).
+Meet Day Handler: automated test suite (213 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -463,6 +463,26 @@ async def main():
     await E(pg,"()=>{currentLifter().checked.info=true;savePlan();render()}")
     await pg.click('[data-act=duplicateLifter]')
     check('duplicating a lifter does not copy their results or checked marks',await E(pg,"currentLifter().name.endsWith('(copy)') && !currentLifter().results.squat[0].res && Object.keys(currentLifter().checked).length===0"))
+    # round 2: renaming a flight letter by letter through another flight's name
+    await E(pg,"()=>{const s=state.sessions[0];s.flights=[{name:'A',count:'12'},{name:'B',count:'11'}];state.lifters[0].flight='A';state.lifters[1].flight='B';savePlan();render()}")
+    await pg.click('nav button:has-text("Meet")')
+    box=pg.locator('[data-k="flights.1.name"]'); await box.click(); await box.press('End'); await box.press('Backspace')
+    await pg.keyboard.type('A'); await pg.keyboard.type('B')
+    check('renaming flight B → "AB" (passing through "A") only moves flight B\'s lifters',await E(pg,"[state.lifters[0].flight,state.lifters[1].flight].join()")=='A,AB',await E(pg,"[state.lifters[0].flight,state.lifters[1].flight].join()"))
+    await box.fill('B'); await E(pg,"document.activeElement.blur()")
+    # round 2: silly settings
+    r=await E(pg,"""()=>{const l=state.lifters[0];const a=attemptTimes(l).squat[0];state.meet.secPerAttempt='-30';const b=attemptTimes(l).squat[0];state.meet.secPerAttempt='60';
+       const w=l.warmups.squat.sets[0].rest;l.warmups.squat.sets[0].rest='-10';const t=computeWarmups(l,'squat').sets[0].time;l.warmups.squat.sets[0].rest='0';const t0=computeWarmups(l,'squat').sets[0].time;l.warmups.squat.sets[0].rest=w;return [a===b,t===t0]}""")
+    check('negative seconds-per-attempt or rest can\'t run time backwards',r==[True,True],r)
+    await E(pg,"()=>{state.sessions[0].flights[0].count='999999';state.meet.secPerAttempt='999999';savePlan()}")
+    await pg.click('nav button:has-text("Timeline")')
+    w=await E(pg,"document.querySelector('.g-inner').scrollWidth"); ticks=await pg.locator('.g-tick').count()
+    check('absurd settings (999 999 lifters / seconds) keep the chart a sane size',w<20000 and ticks<400,(w,ticks))
+    await E(pg,"()=>{state.sessions[0].flights[0].count='12';state.meet.secPerAttempt='60';savePlan();render()}")
+    await pg.click('nav button:has-text("Timeline")'); await pg.locator('.g-at').first.click()
+    await pg.emulate_media(media='print')
+    check('an open popup is hidden when printing',await E(pg,"getComputedStyle(document.getElementById('popup')).display")=='none')
+    await pg.emulate_media(media='screen'); await pg.keyboard.press('Escape')
     check('no JS errors (bug-sweep checks)',not errs,errs)
     await E(pg,"()=>{listBackups().filter(b=>b.manual).forEach(b=>deleteBackup(b.key));keepQualifyingCache(examplePlan());state.ui.tab='lifters';savePlan();render()}")   # clean slate for later tests
 

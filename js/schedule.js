@@ -21,12 +21,13 @@ function sessionOf(lifter) {
 
 /** Planned pace in minutes per attempt (setting is in seconds). */
 function plannedPace() {
-  return (toNumber(state.meet.secPerAttempt) || 60) / 60;
+  const sec = toNumber(state.meet.secPerAttempt);
+  return (sec > 0 ? sec : 60) / 60;            // blank, 0 or negative → 60 s
 }
 
-/** Number of lifters in each flight of a session (at least 1). */
+/** Number of lifters in each flight of a session (1–100, so a typo can't create a 999 999-lifter flight). */
 function flightCounts(session) {
-  return session.flights.map(f => Math.max(1, Math.round(toNumber(f.count) || 1)));
+  return session.flights.map(f => Math.min(100, Math.max(1, Math.round(toNumber(f.count) || 1))));
 }
 
 /** Lay out the flights of one lift from a start time at a given pace. */
@@ -239,7 +240,7 @@ function computeWarmups(lifter, lift, times = attemptTimes(lifter)) {
   const sets = lifter.warmups[lift].sets.map(set => {
     const weight = warmupSetWeight(set, base);
     return {
-      weight, reps: set.reps, rest: toNumber(set.rest) || 0,
+      weight, reps: set.reps, rest: Math.max(0, toNumber(set.rest) || 0),   // a negative rest can't move time backwards
       pctOfBase: base && weight != null ? weight / base * 100 : null,
       time: null, minutesBefore: null, attemptsBefore: null,
     };
