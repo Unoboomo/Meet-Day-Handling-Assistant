@@ -10,7 +10,7 @@
    and puts the cursor back where it was, so typing isn't interrupted.
    ===================================================================== */
 
-const TABS = [['lifters', 'Lifters'], ['meet', 'Meet & Flights'], ['timeline', 'Timeline'], ['data', 'Save / Load'], ['guide', 'Guide']];
+const TABS = [['now', 'Now'], ['lifters', 'Lifters'], ['meet', 'Meet & Flights'], ['timeline', 'Timeline'], ['data', 'Save / Load'], ['guide', 'Guide']];
 
 /** Message shown once at the top (e.g. "this plan was made by a newer version"). */
 let pageNotice = '';
@@ -21,17 +21,15 @@ let pendingConfirm = null;
 /* ---------- Field builders (return HTML strings) ---------- */
 
 /**
- * Text-like input. options: { type, mode, placeholder, invalid, caps }
- *   mode = the phone keyboard to show: 'decimal' (numbers only, the default), 'numeric',
- *          or 'text' (full keyboard: needed for names, "bar", and ranges like 200-205,
- *          since the iPhone number pad has no dash).
+ * Text-like input. options: { type, placeholder, invalid, caps }
+ *   Every box uses the phone's standard keyboard, so "*", "-" and "bar" can be typed anywhere.
  *   caps = true to capitalise words (names); everything else has autocorrect off.
- * Number fields use type=text + inputmode so the cursor position can be restored.
+ *   (options.mode is accepted but ignored: number pads were dropped on purpose.)
  */
 function field(scope, path, value, options = {}) {
   const type = options.type || 'text';
   const textAttrs = type === 'text'
-    ? `inputmode="${options.mode || 'decimal'}" autocapitalize="${options.caps ? 'words' : 'off'}" autocorrect="off" spellcheck="false"`
+    ? `inputmode="text" autocapitalize="${options.caps ? 'words' : 'off'}" autocorrect="off" spellcheck="false"`
     : '';
   return `<input type="${type}" ${textAttrs} data-scope="${scope}" data-k="${path}" value="${esc(value)}"
     placeholder="${esc(options.placeholder || '')}" class="${[options.invalid ? 'invalid' : '', hasTodo(value) ? 'todo' : ''].join(' ').trim()}"
@@ -148,7 +146,7 @@ function scopeObject(scope) {
 
 /* ---------- Rendering ---------- */
 
-const VIEWS = { lifters: () => viewLifters(), meet: () => viewMeet(), timeline: () => viewTimeline(), data: () => viewData(), guide: () => viewGuide() };
+const VIEWS = { now: () => viewNow(), lifters: () => viewLifters(), meet: () => viewMeet(), timeline: () => viewTimeline(), data: () => viewData(), guide: () => viewGuide() };
 
 /** Rebuild header, tabs and the current tab, keeping focus/cursor and open <details>. */
 function render() {
@@ -158,7 +156,8 @@ function render() {
     `<button class="${state.ui.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}">${label}</button>`).join('');
   const view = VIEWS[state.ui.tab] || VIEWS.lifters;
   const notice = pageNotice ? `<div class="warnbox noprint">${esc(pageNotice)} ${button('OK', 'dismissNotice', {}, 'btn sm')}</div>` : '';
-  document.getElementById('view').innerHTML = notice + view();
+  morphHTML(document.getElementById('view'), notice + view());   // in place: keeps the field you're typing in
+  document.getElementById('popup').innerHTML = eventPopupHTML();
   restoreFocus(keep);
 }
 
@@ -185,7 +184,7 @@ function restoreFocus({ key, scope, selection, open }) {
   document.querySelectorAll('details[data-keep]').forEach(d => { if (open.has(d.dataset.keep)) d.open = true; });
   if (!key) return;
   const el = document.querySelector(`[data-k="${CSS.escape(key)}"][data-scope="${CSS.escape(scope)}"]`);
-  if (!el || !isTypingField(el)) return;
+  if (!el || !isTypingField(el) || el === document.activeElement) return;   // normally still focused (morph keeps it)
   el.focus();
   if (selection && selection[0] != null) {
     try { el.setSelectionRange(selection[0], selection[1]); } catch (e) { /* e.g. date inputs */ }

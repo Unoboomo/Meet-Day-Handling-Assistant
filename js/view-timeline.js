@@ -106,12 +106,19 @@ function liveStatus(session, lift, anchor, liftSchedule) {
   }
   const secondsAgo = Math.round((nowMinutes() - anchor.at) * 60);
   const ago = secondsAgo >= 0 && secondsAgo < 6 * 3600 ? ` (${secondsAgo < 90 ? secondsAgo + ' s' : Math.round(secondsAgo / 60) + ' min'} ago)` : '';
-  const pace = `${Math.round(liftSchedule.pace * 60)} s/attempt ${liftSchedule.measured ? '(measured from your taps)' : plannedPaceReason(session, lift)}`;
+  const pace = `${Math.round(liftSchedule.pace * 60)} s/attempt ${liftSchedule.measured ? paceSourceText(session, lift, anchor, liftSchedule.paceInfo) : plannedPaceReason(session, lift)}`;
   return `<div class="stat"><span class="pill">LIVE</span> ${LIFT_NAME[lift]}: ${slotText(session, anchor)}</div>
     <div class="hint">marked at ${formatTime(anchor.at)}${ago} · pace ${pace}</div>`;
 }
 
 /** "Alex · 2nd 222.5 — in 11 attempts · ~10:52" for each of my lifters in the session. */
+/** Where a measured pace came from: this flight, an earlier flight, or an earlier lift. */
+function paceSourceText(session, lift, anchor, info) {
+  if (info.lift !== lift) return `(carried over from ${LIFT_NAME[info.lift].toLowerCase()}; updates after a few taps here)`;
+  if (anchor && info.flight !== anchor.f) return `(from flight ${esc(session.flights[info.flight]?.name ?? '')}; updates after a few taps in this flight)`;
+  return '(measured from your taps)';
+}
+
 /** Why the planned pace is still in use (shown in brackets after it). */
 function plannedPaceReason(session, lift) {
   if (session.useMeasured === false) return '(planned: "Use measured pace" is off)';
@@ -213,14 +220,14 @@ function chartRow(lifter, events, x) {
     return `<div class="g-band lift-${L}" style="left:${x(ev[0].t)}px;width:${width}px"></div>`;
   }).join('');
   const stretches = events.filter(e => e.kind === 'stretch').map(e =>
-    `<div class="g-stretch lift-${e.L}" style="left:${x(e.t)}px;width:${Math.max(4, e.minutes * CHART.pxPerMinute)}px"
+    `<div class="g-stretch lift-${e.L}" data-act="showEvent" data-ev="${esc(eventKey(e))}" style="left:${x(e.t)}px;width:${Math.max(4, e.minutes * CHART.pxPerMinute)}px"
       title="${esc(`${lifter.name} · ${eventLabel(e)}${e.notes ? ' · ' + e.notes : ''} · ${formatTime(e.t)}`)}"></div>`).join('');
   const marks = events.filter(e => e.kind !== 'stretch').map(e => {
     const tip = esc(`${lifter.name} · ${eventLabel(e)}${e.rack ? ' · ' + e.rack : ''} · ${eventWeightText(e)} · ${formatTime(e.t)}`);
     const cls = `lift-${e.L} ${e.overlap ? 'g-cf' : ''}`;
     return e.kind === 'att'
-      ? `<div class="g-at ${cls}" style="left:${x(e.t)}px" title="${tip}">${e.n + 1}</div>`
-      : `<div class="g-wu ${cls}" style="left:${x(e.t)}px" title="${tip}"></div>`;
+      ? `<div class="g-at ${cls}" data-act="showEvent" data-ev="${esc(eventKey(e))}" style="left:${x(e.t)}px" title="${tip}">${e.n + 1}</div>`
+      : `<div class="g-wu ${cls}" data-act="showEvent" data-ev="${esc(eventKey(e))}" style="left:${x(e.t)}px" title="${tip}"></div>`;
   }).join('');
   return `<div class="g-row"><div class="g-lab">${esc(lifter.name)}<span>${esc(sessionOf(lifter).name)} · ${esc(lifter.flight)}</span></div>${bands}${stretches}${marks}</div>`;
 }
@@ -237,10 +244,50 @@ function runSheetCard(events) {
       else if (!nextMarked) { classes.push('next'); nextMarked = true; }
     }
     const before = e.kind !== 'att' ? `≈${e.attemptsBefore} att · ${Math.round(e.minutesBefore)} min` : '';
-    return `<tr class="${classes.join(' ')}"><td>${formatTime(e.t)}</td><td><span class="tag lift-${e.L}">${esc(e.name)}</span></td>
+    return `<tr class="${classes.join(' ')}" data-act="showEvent" data-ev="${esc(eventKey(e))}"><td>${formatTime(e.t)}</td><td><span class="tag lift-${e.L}">${esc(e.name)}</span></td>
       <td>${eventLabel(e)}${eventNoteHTML(e)}</td><td>${eventWeightHTML(e)}</td><td class="hint">${eventPlates(e)}</td><td class="hint">${before}</td></tr>`;
   }).join('');
   return `<div class="card"><h2>Run sheet</h2><div class="tw"><table class="evt">
     <thead><tr><th>Time</th><th>Lifter</th><th>Event</th><th>Weight</th><th>Plates / side</th><th>Before opener</th></tr></thead>
     <tbody>${rows}</tbody></table></div></div>`;
+}
+
+/* ---------- Event popup (click / tap a marker, a run-sheet row, or a "Next" card) ---------- */
+
+/** Key of the event whose popup is open, or null. Not saved. */
+let openEventKey = null;
+
+function eventPopupHTML() {
+  if (!openEventKey) return '';
+  const e = findEvent(openEventKey);
+  if (!e) { openEventKey = null; return ''; }
+  const lifter = state.lifters.find(l => l.id === e.lid);
+  const now = state.ui.tab === 'now' ? nowClock() : nowMinutes();
+  const showCountdown = isMeetDay() || (state.ui.tab === 'now' && nowPreview);
+  const rows = [];
+  rows.push(['Time', `<b>${formatTime(e.t)}</b>${showCountdown ? (e.t >= now ? ` · in <span data-until="${e.t}">${formatCountdown(e.t - now)}</span>` : ' · done') : ''}`]);
+  if (e.kind === 'stretch') {
+    rows.push(['Length', `${formatWeight(e.minutes)} min, then warm-up set 1`]);
+    if (e.notes) rows.push(['Notes', esc(e.notes)]);
+  } else {
+    rows.push(['Weight', eventWeightHTML(e)]);
+    if (eventPlates(e)) rows.push(['Plates / side', eventPlates(e)]);
+  }
+  if (e.kind === 'wu') {
+    const total = lifter.warmups[e.L].sets.length;
+    const rest = toNumber(lifter.warmups[e.L].sets[e.i]?.rest) || 0;
+    rows.push(['Set', `${e.i + 1} of ${total} · then ${formatWeight(rest)} min rest${e.i === total - 1 ? ' before the opener' : ''}`]);
+  }
+  if (e.kind !== 'att') rows.push(['Before opener', `≈${e.attemptsBefore} attempts · ${Math.round(e.minutesBefore)} min`]);
+  if (e.kind === 'att' && e.rack) rows.push(['Rack', esc(e.rack)]);
+  if (e.kind === 'att' && e.res) rows.push(['Result', RESULT_LABEL[e.res]]);
+  if (e.overlap) rows.push(['', '<span class="badge b-warn">⚠ overlaps with another lifter</span>']);
+
+  return `<div class="popup-backdrop" data-act="closeEventPopup"></div>
+    <div class="popup lift-${e.L}" role="dialog" aria-label="${esc(eventLabel(e))}">
+      <div class="popup-h"><div><div class="hint">${esc(lifter.name)}</div><b>${eventLabel(e)}</b></div>
+        <button class="x" data-act="closeEventPopup" title="Close">×</button></div>
+      <table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>
+      <div class="popup-f">${button(`Open ${esc(lifter.name)}`, 'openLifterFromPopup', { id: lifter.id }, 'btn sm')}</div>
+    </div>`;
 }

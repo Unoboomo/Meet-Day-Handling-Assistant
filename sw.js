@@ -9,8 +9,8 @@ const CORE = [
   './', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './css/styles.css',
   './js/util.js', './js/units.js', './js/storage.js', './js/schedule.js', './js/results.js',
-  './js/qualifying.js', './js/csv.js', './js/events.js', './js/ui.js',
-  './js/view-lifters.js', './js/view-meet.js', './js/view-timeline.js', './js/view-data.js', './js/view-guide.js',
+  './js/qualifying.js', './js/csv.js', './js/events.js', './js/morph.js', './js/ui.js',
+  './js/view-lifters.js', './js/view-meet.js', './js/view-timeline.js', './js/view-now.js', './js/view-data.js', './js/view-guide.js',
   './js/report.js', './js/actions.js', './js/main.js',
 ];
 

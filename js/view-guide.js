@@ -25,7 +25,7 @@ const GUIDE_TOPICS = [
         <li><b>Meet &amp; Flights:</b> set the meet date, your session's start time, and how many lifters are in each flight.</li>
         <li><b>Lifters:</b> add each lifter: details, attempts, and warm-ups.</li>
         <li><b>After weigh-ins:</b> fill in openers, lifting order and rack heights.</li>
-        <li><b>Meet day:</b> use <b>Live tracking</b> on the Timeline so warm-up times follow the real pace, and tap ✓ / ✗ after each attempt.</li>
+        <li><b>Meet day:</b> keep the <b>Now</b> tab open, use <b>Live tracking</b> on the Timeline so warm-up times follow the real pace, and tap ✓ / ✗ after each attempt.</li>
         <li><b>Before you leave home:</b> save a backup and a PDF (Save / Load).</li>
       </ol>
       <p>Two habits that help: put a <b>*</b> in anything you still need to find out, and tap <b>Mark as checked</b> on sections you've confirmed.</p>`,
@@ -100,16 +100,20 @@ const GUIDE_TOPICS = [
       </ul>`,
   },
   {
-    title: '7. On meet day (Timeline tab)',
+    title: '7. On meet day (Now and Timeline tabs)',
     body: `
       <ul>
+        <li><b>Now tab:</b> one big card for each lifter who is busy (or will be within 20 minutes): what they're doing now, what's next, and a countdown.
+          Everyone else is listed underneath. Use <b>Preview a time</b> before the meet to see what it will show at any point in the day.</li>
+        <li><b>Tap anything for details:</b> a marker on the chart, a run-sheet row, or a "Next" card opens a popup with the time, weight, plates, rack height or stretching notes.</li>
         <li><b>Countdown bar:</b> on the meet date, it shows the time and your next few events (stretching, warm-ups, attempts) counting down.</li>
         <li><b>Run sheet:</b> every warm-up and attempt in time order, with weights, plates and rack heights. Past rows grey out; the next one is highlighted.</li>
         <li><b>Overlaps:</b> times two of your lifters need you at once. Fix them by nudging someone's rest times.</li>
         <li><b>Live tracking:</b> pick the lift on the platform. When the first lifter of the flight is called, tap <b>First attempt starting</b>, then <b>Next attempt starting</b> each time the next lifter is called.
           <ul>
             <li>Track the flight that's <i>on the platform</i>, even if your lifter is in a later flight: that's when they warm up.</li>
-            <li>Times re-sync immediately. After about 4 taps it measures the real pace (keep <b>Use measured pace</b> ticked).</li>
+            <li>Times re-sync immediately. After about 4 taps it measures the real pace (keep <b>Use measured pace</b> ticked).
+              That pace carries over to the next flight and to bench and deadlift until you've tapped enough there.</li>
             <li>Too busy to tap? Use <b>Jump to a specific spot</b> every few minutes: pick the flight, round and lifter number on the platform and tap <b>Happening now</b>.</li>
             <li>The card shows how many attempts until each of your lifters is up.</li>
           </ul></li>

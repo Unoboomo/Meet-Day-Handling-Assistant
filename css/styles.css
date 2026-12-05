@@ -84,6 +84,38 @@ input.todo { background: #fdefb8; border-color: #e0a526; box-shadow: 0 0 0 1px #
 .guide-body { padding: 4px 4px 0; line-height: 1.6; }
 .guide-body li { margin: 4px 0; }
 .guide-body ul ul { margin-top: 2px; }
+/* Event popup */
+.popup-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 50; }
+.popup { position: fixed; z-index: 51; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px));
+         background: #fff; border-radius: 12px; border-top: 5px solid var(--c); padding: 14px 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.popup-h { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.popup-h b { font-size: 16px; }
+.popup table th { width: 34%; color: var(--mute); font-weight: 600; font-size: 12px; }
+.popup-f { margin-top: 10px; text-align: right; }
+.g-wu, .g-at, .g-stretch { cursor: pointer; }
+.g-wu::after, .g-at::after { content: ''; position: absolute; inset: -8px; }   /* bigger tap target */
+.evt tbody tr { cursor: pointer; }
+.evt tbody tr:hover td { background: var(--soft); }
+
+/* Now tab */
+.now-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+.now-clock { font-size: 30px; font-weight: 800; }
+.now-preview { display: flex; gap: 8px; align-items: flex-end; }
+.now-preview label { min-width: 150px; }
+.now-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.now-card { border-top: 5px solid var(--c); margin: 0; }
+.now-card.state-soon { opacity: .9; }
+.now-name { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+.now-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin-top: 6px; }
+.now-what { font-size: 18px; font-weight: 700; }
+.now-weight { font-size: 16px; margin-top: 2px; }
+.now-next { margin-top: 12px; padding: 10px 12px; background: var(--soft); border-radius: 10px; cursor: pointer; }
+.now-countdown { font-size: 28px; font-weight: 800; margin-top: 4px; }
+.now-later { padding: 6px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 600px) {
+  .popup { top: auto; bottom: 0; left: 0; transform: none; width: 100%; border-radius: 14px 14px 0 0; }
+  .now-grid { grid-template-columns: 1fr; }
+}
 .todo-note { background: #fdefb8; color: #854d0e; border: 1px solid #e0a526; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
 
 button { font: inherit; cursor: pointer; }

@@ -39,12 +39,17 @@ function registerOfflineSupport() {
 }
 
 function startTimers() {
-  // Countdown clock: just the bar, every second.
+  // Every second: countdowns and clocks only (cheap; doesn't rebuild the page).
   setInterval(() => {
+    tickCountdowns();
     if (state.ui.tab !== 'timeline' || !isMeetDay()) return;
     const bar = document.getElementById('nowbar');
     if (bar) bar.innerHTML = nowBarHTML();
   }, 1000);
+  // Now tab every 10 s (who's doing what changes as time passes), but never while typing.
+  setInterval(() => {
+    if (state.ui.tab === 'now' && !isEditing()) render();
+  }, 10000);
   // Whole timeline every 30 s (greys out past events), but never while typing.
   setInterval(() => {
     if (state.ui.tab === 'timeline' && isMeetDay() && !isEditing()) render();

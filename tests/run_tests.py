@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (175 checks).
+Meet Day Handler: automated test suite (197 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -299,6 +299,19 @@ async def main():
     check('card says when "Use measured pace" is off',('measured pace" is off' in await pg.locator('.live').first.inner_text()))
     await pg.check('.live [data-k=useMeasured]')
     await E(pg,"""()=>{const s=state.sessions[0];const t0=nowMinutes();s.live.squat.taps=[0,1,2,3,4,5].map(i=>({f:0,r:0,p:i,at:t0+i*1.5,d:todayStr()}));savePlan();render()}""")
+    # pace carries over: new flight, and into the next lifts
+    r=await E(pg,"""()=>{const s=state.sessions[0];const t0=nowMinutes();
+       s.live.squat.taps=[0,1,2,3,4,5].map(i=>({f:0,r:0,p:i,at:t0+i*1.5,d:todayStr()})).concat([{f:1,r:0,p:0,at:t0+40,d:todayStr()}]);
+       s.live.bench.taps=[];savePlan();render();const sc=sessionSchedule(s);
+       return {sq:sc.squat.pace,sqInfo:sc.squat.paceInfo,bp:sc.bench.pace,bpMode:sc.bench.mode,bpInfo:sc.bench.paceInfo}}""")
+    check('new flight keeps the last flight\'s measured pace (no reset to 60 s)',abs(r['sq']-1.5)<1e-9 and r['sqInfo']['flight']==0,r)
+    check('later lifts use the measured pace before they are tracked',abs(r['bp']-1.5)<1e-9 and r['bpMode']=='plan' and r['bpInfo']['lift']=='squat',r)
+    txt=await pg.locator('.live').first.inner_text()
+    check('live card says where the pace came from',('from flight A' in txt),txt[:300])
+    await pg.click('nav button:has-text("Meet")')
+    check('Meet tab marks lifts predicted at the real pace',await pg.locator('.sched td:has-text("real pace")').count()>=1)
+    await pg.click('nav button:has-text("Timeline")')
+    await E(pg,"""()=>{const s=state.sessions[0];const t0=nowMinutes();s.live.squat.taps=[0,1,2,3,4,5].map(i=>({f:0,r:0,p:i,at:t0+i*1.5,d:todayStr()}));savePlan();render()}""")
     await pg.click('[data-act=liveUndo]'); check('undo removes last tap',await E(pg,"state.sessions[0].live.squat.taps.length")==5)
     await pg.click('.live details summary'); await E(pg,"render()")
     check('jump-to-spot section stays open across re-renders',await E(pg,"document.querySelector('details[data-keep]').open"))
@@ -340,7 +353,14 @@ async def main():
     await mp.click('nav button:has-text("Save / Load")'); await mp.click('[data-act=loadExample]'); await mp.click('nav button:has-text("Lifters")')
     att=mp.locator('[data-k="attempts.squat.2"]')
     check('attempt boxes open the full keyboard (has a dash)',await att.get_attribute('inputmode')=='text')
-    check('"taken" boxes keep the number pad',await mp.locator('[data-k="results.squat.0.w"]').get_attribute('inputmode')=='decimal')
+    check('every box uses the standard keyboard',await E(mp,"[...document.querySelectorAll('#view input[type=text]')].every(e=>e.getAttribute('inputmode')==='text')"))
+    # the box being typed in must stay the SAME element (phones reset the keyboard if it's replaced)
+    await E(mp,"()=>{window.__box=document.querySelector('[data-k=\"rack.squat\"]');window.__box.focus()}")
+    await mp.keyboard.type('12*-3')
+    check('typing never replaces the box (keyboard stays put), even when a warning appears above it',
+          await E(mp,"document.activeElement===window.__box && window.__box.isConnected && currentLifter().rack.squat==='12*-3' && !!document.querySelector('.todo-note')"))
+    await mp.keyboard.press('Backspace'); await mp.keyboard.press('Backspace'); await mp.keyboard.press('Backspace'); await mp.keyboard.press('Backspace')
+    check('...and deleting works the same way',await E(mp,"document.activeElement===window.__box && currentLifter().rack.squat==='1' && !document.querySelector('.todo-note')"))
     await att.click(); await att.fill(''); await mp.keyboard.type('230-237.5')
     check('typing a range with a dash works on a phone',await E(mp,"currentLifter().attempts.squat[2]")=='230-237.5')
     check('space also works as a range separator',await E(mp,"JSON.stringify(parseAttempt('200 205'))")=='{"lo":200,"hi":205}')
@@ -350,8 +370,50 @@ async def main():
     check('picking from a dropdown saves it and does not re-focus the dropdown',await E(mp,"currentLifter().division")!='Open' and await E(mp,"document.activeElement.tagName")!='SELECT')
     await mp.click('[data-k=roster]')
     check('checkbox works on a phone',await E(mp,"currentLifter().roster")==False)
+    await mp.click('nav button:has-text("Now")'); await mp.fill('#nowPreview','08:30'); await mp.dispatch_event('#nowPreview','change')
+    check('Now tab fits a phone screen',await E(mp,"document.documentElement.scrollWidth")<=392)
     check('no JS errors on phone',not merrs,merrs)
     await mctx.close()
+
+    # ================= 6c. Now tab, event popups, stretching counts =================
+    await pg.click('nav button:has-text("Save / Load")'); await pg.click('[data-act=loadExample]')
+    await pg.click('nav button:has-text("Lifters")')
+    stxt=await pg.locator('.wu.lift-squat .stretch-row').inner_text()
+    check('stretching row shows ≈ attempts · minutes before opener',('att ·' in stxt and 'before opener' in stxt),stxt)
+    await pg.click('nav button:has-text("Now")')
+    check('Now tab is the first tab',(await pg.locator('nav button').first.inner_text())=='Now')
+    async def preview(t):
+        await pg.fill('#nowPreview',t); await pg.dispatch_event('#nowPreview','change'); await pg.wait_for_timeout(100)
+    await preview('08:30')
+    cards=await pg.locator('.now-card').all_inner_texts()
+    check('Now @8:30: lifter 1 is doing squat warm-up 1, next is warm-up 2 in 4:00',len(cards)==1 and 'Squat warm-up 1' in cards[0] and 'Squat warm-up 2' in cards[0] and '4:00' in cards[0],cards)
+    check('Now: lifters not busy yet are listed under Later',await pg.locator('.now-later:has-text("Example Lifter 2")').count()==1)
+    await preview('08:25')
+    check('Now @8:25: stretching',('stretching' in (await pg.locator('.now-card').first.inner_text())))
+    await preview('08:31')
+    check('Now @8:31: resting between sets',('Resting' in (await pg.locator('.now-card').first.inner_text())))
+    await preview('06:00')
+    check('Now @6:00: nobody busy, everyone under Later',await pg.locator('.now-card').count()==0 and await pg.locator('.now-later').count()==2)
+    await pg.click('[data-act=clearNowPreview]')
+    check('"Back to now" clears the preview (and it is never saved)',await E(pg,"nowPreview")=='' and 'nowPreview' not in await E(pg,"localStorage.getItem('meetHandler.v1')"))
+    await preview('08:30')
+    await pg.click('.now-next')
+    check('tapping "Next" opens its details',await pg.locator('.popup:has-text("Squat warm-up 2")').count()==1)
+    await pg.keyboard.press('Escape')
+    check('Escape closes the popup',await pg.locator('.popup').count()==0)
+    await pg.click('[data-act=clearNowPreview]')
+    await pg.click('nav button:has-text("Timeline")')
+    await pg.locator('.g-at').first.click()
+    p=await pg.locator('.popup').inner_text()
+    check('clicking a chart marker opens a popup with time, weight, plates',('1st attempt' in p and 'Time' in p and 'Plates' in p),p)
+    await pg.click('.popup-backdrop',position={'x':5,'y':5})
+    check('clicking outside closes it',await pg.locator('.popup').count()==0)
+    await pg.locator('.evt tbody tr').nth(1).click()
+    p=await pg.locator('.popup').inner_text()
+    check('run-sheet rows open the popup too (warm-up shows set and rest)',('Set' in p and 'rest' in p and 'Before opener' in p),p)
+    await pg.locator('.popup [data-act=openLifterFromPopup]').click()
+    check('"Open lifter" goes to that lifter',await E(pg,"state.ui.tab")=='lifters' and await pg.locator('.popup').count()==0)
+    check('no JS errors (Now / popup)',not errs,errs)
 
     # ================= 7. export / import round trip =================
     await pg.click('nav button:has-text("Save / Load")')

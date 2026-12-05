@@ -115,11 +115,17 @@ function flightsTable(s) {
 
 const MODE_NOTE = { override: 'actual', live: 'live' };
 
+/** "live", "actual" or "real pace" next to a lift in the schedule. */
+function liftModeNote(liftSchedule) {
+  const note = MODE_NOTE[liftSchedule.mode] || (liftSchedule.measured ? 'real pace' : '');
+  return note ? ` <span class="hint">${note}</span>` : '';
+}
+
 function scheduleTable(s) {
   const schedule = sessionSchedule(s);
   if (!schedule) return '<h3>Estimated schedule</h3><p class="hint">Set a start time.</p>';
   const rows = LIFTS.map(L => schedule[L].flights.map((f, i) => `<tr class="lift-${L}">
-      <td>${i === 0 ? `<span class="tag">${LIFT_NAME[L]}</span>${MODE_NOTE[schedule[L].mode] ? ` <span class="hint">${MODE_NOTE[schedule[L].mode]}</span>` : ''}` : ''}</td>
+      <td>${i === 0 ? `<span class="tag">${LIFT_NAME[L]}</span>${liftModeNote(schedule[L])}` : ''}</td>
       <td>${esc(f.name)}</td><td>${formatTime(f.start)}</td><td>${formatTime(f.end)}</td></tr>`).join('')).join('');
   return `<h3 style="margin-bottom:6px">Estimated schedule</h3>
     <table class="sched"><thead><tr><th>Lift</th><th>Flight</th><th>Start</th><th>End</th></tr></thead><tbody>${rows}</tbody></table>`;

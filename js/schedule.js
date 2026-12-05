@@ -43,8 +43,10 @@ function layoutFlights(session, start, pace) {
 
 /**
  * Full schedule for a session:
- *   { squat: { start, end, flights:[{name,count,start,end}], pace, measured, mode }, bench: …, dead: … }
+ *   { squat: { start, end, flights:[{name,count,start,end}], pace, measured, paceInfo, mode }, bench: …, dead: … }
  * mode is 'plan' (from settings), 'override' (actual start typed in) or 'live' (from taps).
+ * pace is the measured pace when there is one (see measuredPaceInfo), even for a lift that
+ * isn't being tracked yet, so later lifts are predicted at the real pace too.
  * Returns null if the session has no start time.
  */
 function sessionSchedule(session) {
@@ -56,7 +58,8 @@ function sessionSchedule(session) {
 
   LIFTS.forEach((L, i) => {
     const anchor = liveAnchor(session, L);
-    const measured = anchor && session.useMeasured !== false ? measuredPace(session, L) : null;
+    const paceInfo = measuredPaceInfo(session, L);      // also carries pace into lifts not tracked yet
+    const measured = paceInfo?.pace || null;
     const pace = measured || plannedPace();
     const override = parseTime(session.overrides?.[L]);
 
@@ -75,7 +78,7 @@ function sessionSchedule(session) {
 
     const flights = layoutFlights(session, start, pace);
     const end = flights.length ? flights[flights.length - 1].end : start;
-    out[L] = { start, end, flights, pace, measured, mode };
+    out[L] = { start, end, flights, pace, measured, paceInfo, mode };
     cursor = end + breakMin;
   });
   return out;
@@ -147,20 +150,42 @@ function nextSlot(session, slot) {
 const PACE_LIMITS = { min: 0.4, max: 4 };
 
 /**
- * Real pace (minutes per attempt) from up to the last 8 taps in the current flight.
+ * Pace from up to the last 8 taps in ONE flight of one lift (minutes per attempt).
  * Needs taps spanning at least 3 attempts; ignores silly values (<24 s or >4 min).
- * A rejected value means the planned pace is used instead.
  */
-function measuredPace(session, lift) {
-  const anchor = liveAnchor(session, lift);
-  if (!anchor) return null;
-  const recent = session.live[lift].taps.filter(t => t.f === anchor.f && tapIsValid(session, t)).slice(-8);
+function paceFromFlight(session, lift, flight) {
+  const recent = (session.live?.[lift]?.taps || []).filter(t => t.f === flight && tapIsValid(session, t)).slice(-8);
   if (recent.length < 2) return null;
   const first = recent[0], last = recent[recent.length - 1];
   const slots = slotIndex(session, last.f, last.r, last.p) - slotIndex(session, first.f, first.r, first.p);
   if (slots < 3) return null;
   const pace = (last.at - first.at) / slots;
   return pace >= PACE_LIMITS.min && pace <= PACE_LIMITS.max ? pace : null;
+}
+
+/**
+ * The best measured pace for a lift, carried forward so it doesn't drop back to the plan:
+ *   1. this lift, the flight being tracked now (or most recently)
+ *   2. this lift, an earlier flight          (a new flight starts: keep the last flight's pace)
+ *   3. an earlier lift in this session        (bench / deadlift start: use squat's / bench's pace)
+ * → { pace, lift, flight } or null (then the planned pace is used).
+ */
+function measuredPaceInfo(session, lift) {
+  if (session.useMeasured === false) return null;
+  for (let li = LIFTS.indexOf(lift); li >= 0; li--) {
+    const L = LIFTS[li];
+    const taps = (session.live?.[L]?.taps || []).filter(t => tapIsValid(session, t));
+    const flightsNewestFirst = [...new Set(taps.map(t => t.f).reverse())];
+    for (const f of flightsNewestFirst) {
+      const pace = paceFromFlight(session, L, f);
+      if (pace) return { pace, lift: L, flight: f };
+    }
+  }
+  return null;
+}
+
+function measuredPace(session, lift) {
+  return measuredPaceInfo(session, lift)?.pace || null;
 }
 
 /** Record "this slot is starting now". Old/invalid taps are cleared first. */

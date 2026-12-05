@@ -60,6 +60,15 @@ function findOverlaps(events) {
 
 const RESULT_LABEL = { good: '✓ good', miss: '✗ miss' };
 
+/** A stable name for an event ("lifterId|squat|wu|3"), used to open its popup. */
+function eventKey(e) {
+  return `${e.lid}|${e.L}|${e.kind}|${e.kind === 'att' ? e.n : e.kind === 'wu' ? e.i : 0}`;
+}
+
+function findEvent(key) {
+  return allEvents('all').find(e => eventKey(e) === key) || null;
+}
+
 /** Rack heights for a lift as plain text: "rack 12", "rack 6 · safeties 3", or '' (none / deadlift). */
 function rackText(lifter, lift) {
   const r = lifter.rack || {};

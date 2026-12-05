@@ -46,8 +46,9 @@ load in the order listed in `index.html`:
 | `js/qualifying.js` | Reads USAPL qualifying totals from the published Google Sheet |
 | `js/csv.js` | Pasting lifters from a spreadsheet; CSV exports |
 | `js/events.js` | The combined list of warm-ups and attempts, and overlap detection |
+| `js/morph.js` | Updates the page in place, so the box you're typing in is never replaced (keeps the phone keyboard steady) |
 | `js/ui.js` | Form-field builders and `render()` |
-| `js/view-*.js` | One file per tab: Lifters, Meet & Flights, Timeline, Save / Load, Guide |
+| `js/view-*.js` | One file per tab: Now, Lifters, Meet & Flights, Timeline, Save / Load, Guide |
 | `js/report.js` | The printable plan (PDF) |
 | `js/actions.js` | What every button does; typing in fields; offline copy |
 | `js/main.js` | Start-up |
@@ -81,6 +82,6 @@ python -m playwright install chromium
 python tests/run_tests.py
 ```
 
-The suite runs the real app in a headless browser (175 checks): the maths, every feature,
+The suite runs the real app in a headless browser (197 checks): the maths, every feature,
 upgrading old and damaged saved plans, offline mode and app updates. It uses
 `tests/mock-usapl-sheet.csv` instead of the live USAPL sheet. Run it after any change.

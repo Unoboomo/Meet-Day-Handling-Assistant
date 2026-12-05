@@ -9,7 +9,12 @@
 
 const ACTIONS = {
   /* ----- navigation ----- */
-  tab(b) { state.ui.tab = b.dataset.tab; backupMessage = ''; window.scrollTo(0, 0); },
+  tab(b) { state.ui.tab = b.dataset.tab; backupMessage = ''; openEventKey = null; window.scrollTo(0, 0); },
+  /* ----- event popup & Now tab (view-only: nothing saved) ----- */
+  showEvent(b) { openEventKey = b.dataset.ev; return renderOnly(); },
+  closeEventPopup() { openEventKey = null; return renderOnly(); },
+  openLifterFromPopup(b) { openEventKey = null; state.ui.sel = b.dataset.id; state.ui.tab = 'lifters'; window.scrollTo(0, 0); },
+  clearNowPreview() { nowPreview = ''; return renderOnly(); },
   dismissNotice() { pageNotice = ''; },
   askConfirm(b) { pendingConfirm = b.dataset.key; },
   /** "Mark as checked" ⇄ "✓ Checked" on a section. */
@@ -349,6 +354,7 @@ function onFieldFocus(e) {
 function onFieldEvent(e) {
   const el = e.target;
   if (el.id === 'importFile') { if (e.type === 'change') onFileChosen(e); return; }
+  if (el.id === 'nowPreview') { if (e.type === 'change') { nowPreview = el.value; render(); } return; }   // not saved
   if (!el.dataset?.k) return;
   if ((e.type === 'input') !== isTypingField(el)) return;
   const obj = scopeObject(el.dataset.scope);
@@ -379,6 +385,9 @@ function onFileChosen(e) {
 }
 
 function attachEventHandlers() {
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openEventKey) { openEventKey = null; render(); }
+  });
   const view = document.getElementById('view');
   view.addEventListener('focusin', onFieldFocus);
   view.addEventListener('input', onFieldEvent);

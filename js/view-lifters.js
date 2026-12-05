@@ -276,7 +276,10 @@ function warmupCard(l, L, times) {
 function stretchRow(l, L, calc) {
   const plan = l.warmups[L];
   const ideas = { squat: 'e.g. hips, ankles, adductors, banded t-spine', bench: 'e.g. pecs, lats, band pull-aparts, wrists', dead: 'e.g. hamstrings, hips, glute activation' }[L];
-  const when = calc.stretch ? `Start at <b>~${formatTime(calc.stretch.time)}</b>` : (toNumber(plan.stretchMin) > 0 ? '' : 'No stretching block');
+  const s = calc.stretch;
+  const when = s
+    ? `Start at <b>~${formatTime(s.time)}</b><br><span class="hint">≈${s.attemptsBefore} att · ${Math.round(s.minutesBefore)} min before opener</span>`
+    : (toNumber(plan.stretchMin) > 0 ? '' : 'No stretching block');
   return `<div class="stretch-row">
     <label style="max-width:150px">Stretching before set 1 (min) ${field('lifter', `warmups.${L}.stretchMin`, plan.stretchMin, { mode: 'numeric' })}</label>
     <label style="flex:1;min-width:220px">Stretching / mobility notes ${field('lifter', `warmups.${L}.stretchNotes`, plan.stretchNotes, { mode: 'text', placeholder: ideas })}</label>
