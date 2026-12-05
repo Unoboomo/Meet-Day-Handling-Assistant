@@ -63,18 +63,35 @@ function roundWarmup(w) {
   return Math.max(barWeight(), Math.round(w / step) * step);
 }
 
+/** One competition collar: 2.5 kg (≈5.5 lb). There's one on each side. */
+function collarWeight() {
+  return meetUnit() === 'kg' ? 2.5 : 5.5;
+}
+
+/** Are collars used on the warm-up bar? (Meet setting; the platform always uses them.) */
+function warmupCollars() {
+  return state.meet.collars === true;
+}
+
 /**
- * Plates for ONE side of the bar, biggest first (warm-up room: no collars).
- * 60 kg → "20"; anything that can't be made exactly gets the leftover in brackets.
+ * Plates for ONE side of the bar, biggest first.
+ *   collars: true → 2.5 kg collars count toward the weight (each side: plates + collar).
+ *            Defaults to the warm-up setting; attempts pass true (USAPL platforms always use collars).
+ * 60 kg → "20" (no collars) or "17.5 + collar"… anything that can't be made exactly gets the leftover
+ * in brackets. A weight too light to take collars (e.g. 22.5 kg) is shown without them.
  */
-function platesPerSide(w) {
+function platesPerSide(w, collars = warmupCollars()) {
   if (w == null) return '';
   const bar = barWeight();
   if (w <= bar + 1e-6) return 'bar';
-  let side = (w - bar) / 2;
+  const collar = collars ? collarWeight() : 0;
+  if (collars && w < bar + 2 * collar - 1e-6) return platesPerSide(w, false) + ', no collars';
+  let side = (w - bar) / 2 - collar;
   const used = [];
   for (const plate of PLATES[meetUnit()]) {
     while (side >= plate - 1e-6) { used.push(plate); side -= plate; }
   }
-  return used.join(' + ') + (side > 0.01 ? ` (+${formatWeight(side)})` : '');
+  const leftover = side > 0.01 ? ` (+${formatWeight(side)})` : '';
+  if (!collars) return used.join(' + ') + leftover;
+  return (used.length ? used.join(' + ') + ' + collar' : 'collars only') + leftover;
 }

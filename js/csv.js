@@ -121,7 +121,7 @@ function liftersCSV() {
 function runSheetCSV() {
   const header = ['Time', 'Lifter', 'Lift', 'Event', `Weight (${meetUnit()})`, otherUnit(), 'Reps', 'Plates/side', 'Attempts before opener'];
   const rows = allEvents('all').map(e => e.kind === 'att'
-    ? [formatTime(e.t), e.name, LIFT_NAME[e.L], `${ORDINAL[e.n]} attempt`, formatRange(e.r), e.r ? otherUnitRangeText(e.r) : '', '1', e.r ? platesPerSide(e.r.lo) : '', '']
+    ? [formatTime(e.t), e.name, LIFT_NAME[e.L], `${ORDINAL[e.n]} attempt`, formatRange(e.r), e.r ? otherUnitRangeText(e.r) : '', '1', e.r ? platesPerSide(e.r.lo, true) : '', '']
     : [formatTime(e.t), e.name, LIFT_NAME[e.L], `Warm-up ${e.i + 1}`, formatWeight(e.w), otherUnitText(e.w), e.reps, platesPerSide(e.w), e.attemptsBefore]);
   return toCSV([header, ...rows]);
 }

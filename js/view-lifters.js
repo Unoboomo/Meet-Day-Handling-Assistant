@@ -208,7 +208,7 @@ function warmupCard(l, L, times) {
   const rows = calc.sets.map((set, i) => warmupRow(l, L, i, set)).join('');
   const openerRow = `<tr class="opener"><td>→</td><td colspan="4">Opener</td>
     <td>${formatRange(opener)}${opener ? ' ' + unit + otherUnitRangeHTML(opener) : ''}</td>
-    <td>${opener ? platesPerSide(opener.lo) : ''}</td><td>${formatTime(calc.opener)}</td><td></td><td></td></tr>`;
+    <td>${opener ? platesPerSide(opener.lo, true) : ''}</td><td>${formatTime(calc.opener)}</td><td></td><td></td></tr>`;
 
   return `<div class="card wu lift-${L}">
     <div class="card-h"><h3>${LIFT_NAME[L]} warm-ups</h3><div class="actions">${warmupCopyButtons(l, L)}
@@ -228,7 +228,9 @@ function warmupCard(l, L, times) {
       <tbody>${rows}${openerRow}</tbody></table></div>
     <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       ${button('+ Add set', 'addWarmupSet', { l: L }, 'btn sm')}
-      <span class="hint">“or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit}; plates assume a ${formatWeight(barWeight())} ${unit} bar, no collars.</span>
+      ${collarsCheckbox()}
+      <span class="hint">“or fixed” takes a weight or the word <b>bar</b> and overrides the %. Weights round to ${esc(state.meet.roundTo)} ${unit};
+        plates are per side on a ${formatWeight(barWeight())} ${unit} bar${warmupCollars() ? ` with ${formatWeight(collarWeight())} ${unit} collars` : ', no collars'}. Opener plates always include collars (platform).</span>
     </div></div>`;
 }
 

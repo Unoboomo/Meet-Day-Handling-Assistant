@@ -71,5 +71,5 @@ function eventWeightText(e) {
 }
 
 function eventPlates(e) {
-  return e.kind === 'att' ? (e.r ? platesPerSide(e.r.lo) : '') : platesPerSide(e.w);
+  return e.kind === 'att' ? (e.r ? platesPerSide(e.r.lo, true) : '') : platesPerSide(e.w);   // platform: always collars
 }

@@ -84,7 +84,7 @@ function newLifter(session = state?.sessions?.[0]) {
 function defaultState() {
   return {
     version: SCHEMA,
-    meet: { name: '', date: '', unit: 'kg', roundTo: '2.5', bar: '20', secPerAttempt: '60', conflictMin: '2' },
+    meet: { name: '', date: '', unit: 'kg', roundTo: '2.5', bar: '20', collars: false, secPerAttempt: '60', conflictMin: '2' },
     sessions: [newSession()],
     lifters: [],
     qt: {},   // cached USAPL qualifying totals

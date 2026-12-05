@@ -20,6 +20,7 @@ function meetSettingsCard() {
     <label>Bar weight ${field('meet', 'bar', m.bar)}</label>
     <label>Avg seconds per attempt ${field('meet', 'secPerAttempt', m.secPerAttempt, { mode: 'numeric' })}</label>
     <label>Flag overlaps closer than (min) ${field('meet', 'conflictMin', m.conflictMin)}</label>
+    <div style="padding-top:18px">${collarsCheckbox()}</div>
   </div>
   <p class="hint" style="margin-bottom:0">Each flight is modeled as lifters × 3 rounds × seconds per attempt. On the day, use live tracking on the Timeline tab, or set "Running behind" / an actual start time below, and everything recalculates.</p></div>`;
 }

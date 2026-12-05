@@ -65,6 +65,12 @@ function confirmButton(key, label, question, yesLabel, action, data = {}, cls = 
     ${button(yesLabel, action, data, 'btn sm pri')}${button('Cancel', 'cancelConfirm', {}, 'btn sm')}</div>`;
 }
 
+/** The warm-up collars toggle (one meet-wide setting, shown on the Meet tab and on every warm-up card). */
+function collarsCheckbox() {
+  const each = meetUnit() === 'kg' ? '2.5 kg' : '5.5 lb';
+  return checkbox('meet', 'collars', state.meet.collars === true, `Competition collars on warm-ups (${each} × 2)`);
+}
+
 /** A button wired to ACTIONS[action]; extra data-* attributes from `data`. */
 function button(label, action, data = {}, cls = 'btn') {
   const attrs = Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');

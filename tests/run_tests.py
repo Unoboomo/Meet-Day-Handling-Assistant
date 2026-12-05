@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (110 checks).
+Meet Day Handler: automated test suite (118 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -76,6 +76,8 @@ async def main():
     check('parseAttempt junk/empty -> null',r['a6'] is None and r['a7'] is None)
     check('normClass',[r['c1'],r['c2'],r['c3'],r['c4']]==['82.5','140+','120+','83'],r)
     check('plates',r['p1']=='bar' and r['p2']=='20' and r['p3']=='25 + 25 + 25 + 25 + 5 + 1.25' and r['p4']=='25 + 15 + 0.5 (+0.13)',r)
+    c=await E(pg,"()=>[platesPerSide(60,true),platesPerSide(232.5,true),platesPerSide(25,true),platesPerSide(22.5,true),platesPerSide(20,true),platesPerSide(60,false)]")
+    check('collar maths (2.5 kg each side)',c==['15 + 2.5 + collar','25 + 25 + 25 + 25 + 2.5 + 1.25 + collar','collars only','1.25, no collars','bar','20'],c)
     check('rounding to 2.5 and min bar',r['r1']==85 and r['r2']==20)
     check('time formatting',r['t1']=='9:04 AM' and r['t2']=='11:55 PM' and r['t3']=='1:06 PM' and r['pt']==570,r)
     check('num parsing',r['n1']==1.5 and r['n2'] is None and r['n3'] is None)
@@ -156,6 +158,20 @@ async def main():
     check('copy to other lifts: same sets on bench and deadlift',r['bench']==[['','bar','8','2'],['50','','4','3'],['90','','1','7']] and r['dead']==3,r)
     check('copy to other lifts: each lift uses its own opener',r['base']==['bench','dead'] and r['w']==[20,67.5,122.5],r)
     check('copy to other lifts: other lifters untouched',r['other']!=3)
+
+    # ----- collars toggle -----
+    check('collars off by default',await E(pg,"state.meet.collars")==False)
+    wu=lambda: E(pg,"[...document.querySelectorAll('.wu.lift-squat .wut tbody tr')].map(r=>r.children[6].textContent.trim())")
+    before=await wu()
+    opener_plates=await E(pg,"document.querySelector('.wu.lift-squat .wut tr.opener').children[3].textContent.trim()")
+    check('opener plates always include collars (platform)',opener_plates.endswith('collar'),opener_plates)
+    await pg.locator('.wu.lift-squat [data-k=collars]').click()
+    after=await wu()
+    check('toggle on a warm-up card turns collars on for warm-up plates',await E(pg,"state.meet.collars")==True and after[1]!=before[1] and after[1].endswith('collar'),(before[1],after[1]))
+    check('the same toggle shows on every warm-up card',await pg.locator('.wu [data-k=collars]:checked').count()==3)
+    check('run sheet: attempts with collars',(await E(pg,"eventPlates(allEvents().find(e=>e.kind==='att'))")).endswith('collar'))
+    await pg.locator('.wu.lift-squat [data-k=collars]').click()
+    check('toggle off again',await E(pg,"state.meet.collars")==False and (await wu())[1]==before[1])
 
     # ================= 4. results & projection =================
     for sel in ['[data-act=markResult][data-l=squat][data-n="0"][data-v=good]','[data-act=markResult][data-l=squat][data-n="1"][data-v=miss]','[data-act=markResult][data-l=squat][data-n="2"][data-v=good]']: await pg.click(sel)
@@ -308,6 +324,7 @@ async def main():
     check('v1 data intact (name, attempts, manual QTs, custom warm-ups)',r['name']=='Old Lifter' and r['q']=={'collegiate':'590','rawNats':'640'} and r['sets']==2 and r['bench']==7,r)
     check('old free-text class "83kg" kept as 83',r['cls']=='83')
     check('new fields filled in (results, live)',r['res']==3 and r['live']==['squat','bench','dead'])
+    check('old plan gets collars=off',await E(pg,"state.meet.collars")==False)
     check('unknown fields preserved (forward compatible)',r['keep']=={'keep':'me'} and r['top']==[1,2,3],r)
     check('pre-upgrade backup kept',r['snap'])
     for t in ['Lifters','Meet','Timeline','Save / Load']: await pg.click(f'nav button:has-text("{t}")')
