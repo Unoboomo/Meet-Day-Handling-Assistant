@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (87 checks).
+Meet Day Handler: automated test suite (95 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -88,6 +88,15 @@ async def main():
     check('warm-up weights & times (backwards from opener)',r['wu'][0]==[20,'8:37 AM'] and r['wu'][1]==[85,'8:40 AM'] and r['wu'][-1]==[197.5,'8:58 AM'],r['wu'])
     check('QT: collegiate team roster M82.5=600, raw nats open=672.5',r['qc1']['value']==600 and r['qn1']['value']==672.5,r)
     check('QT: independent F60=360, junior F60=345',r['qc2']['value']==360 and r['qn2']['value']==345,r)
+    q=await E(pg,"""()=>{const d=qualifyingData();return {tF:d.collegiate.team.raw.F.kg,tM:d.collegiate.team.raw.M.kg,iF:d.collegiate.independent.raw.F.kg,iM:d.collegiate.independent.raw.M.kg,
+       natF:Object.keys(d.nationals.raw.F),natFOpen:d.nationals.raw.F.Open,natMOpen44:d.nationals.raw.M.Open['52'],eqF:Object.keys(d.nationals.equipped.F),youth:d.nationals.raw.F['Youth (8-13)']['52'],cov:qualifyingCoverage(d)}}""")
+    check('sheet: collegiate TEAM roster = team table, not high school',q['tF']['44']==165 and q['tF']['60']==280 and q['tM']['52']==300 and q['tM']['82.5']==600,q['tF'])
+    check('sheet: collegiate INDEPENDENT table found (title only says "Independent" in the mixed-case subtitle)',q['iF']['44']==195 and q['iF']['60']==360 and q['iM']['52']==330 and q['iM']['82.5']==700,q['iF'])
+    check('sheet: high school Varsity/JV rows never used',all(v not in (122.5,130,152.5,198,199,201,202) for v in list(q['tF'].values())+list(q['iF'].values())))
+    check('sheet: "Regional" in a note does not end the Raw Nationals section',q['natFOpen']['52']==335 and 'Master 1 (40-49)' in q['natF'],q['natF'])
+    check('sheet: Regionals table ignored (no 1s/2s)',q['natFOpen']['44']==215 and q['natMOpen44']==310)
+    check('sheet: division notes kept as text, equipped divisions separate',q['youth'].startswith('A Raw Total') and 'Teen(14-19)' in q['eqF'] and 'Teen(14-19)' not in q['natF'],q['eqF'])
+    check('sheet: all three tables present',q['cov']=={'nationalsRaw':True,'team':True,'independent':True})
     check('planned totals',r['T'][0]=={'lo':595,'hi':595} and r['T'][2]=={'lo':650,'hi':665})
 
     # delay & override
@@ -260,6 +269,15 @@ async def main():
     check('old plan renders on every tab without errors',not errs,errs)
     stored=json.loads(await E(pg,"localStorage.getItem('meetHandler.v1')"))
     check('upgraded plan saved back with unknown fields',stored['lifters'][0].get('myFutureField')=={'keep':'me'} and stored['version']==2)
+    await ctx.close()
+
+    # cached totals from the OLD (buggy) parser are thrown away and re-downloaded
+    ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
+    bad=json.loads(json.dumps(OLD_V1)); bad['version']=2
+    bad['qt']={'fetchedAt':int(time.time()*1000),'data':{'nationals':{'raw':{'F':{'Open':{'52':1}},'M':{'Open':{'52':1}}}},'collegiate':{'team':{'raw':{'M':{'kg':{'83':212.5}}}},'independent':{}},'count':3}}
+    bad['lifters'][0].update({'sex':'M','cls':'82.5','roster':True,'quals':{'collegiate':'','rawNats':''}})
+    await pg.goto(f'http://localhost:{PORT}/manifest.webmanifest'); await E(pg,f"localStorage.setItem('meetHandler.v1',{json.dumps(json.dumps(bad))})"); await pg.goto(URL); await pg.wait_for_timeout(600)
+    check('totals cached by the old parser are replaced on next open',await E(pg,"state.qt.parser")==2 and await E(pg,"effectiveQualifying(state.lifters[0],'col').value")==600)
     await ctx.close()
 
     # plan from a NEWER app version

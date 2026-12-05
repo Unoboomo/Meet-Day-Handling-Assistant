@@ -36,7 +36,7 @@ function timeAgo(ms) {
 }
 
 function qualifyingCard() {
-  const q = state.qt || {}, data = q.data;
+  const q = state.qt || {}, data = qualifyingData();
   const status = data
     ? `<p style="margin:0"><span class="badge b-good">Loaded</span> <span class="hint">fetched ${timeAgo(q.fetchedAt)} · ${data.count} totals read</span></p>`
     : (q.error ? '' : '<p class="hint">Loading…</p>');

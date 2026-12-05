@@ -18,7 +18,17 @@
 <!-- Page shell. Everything inside #view is drawn by js/ui.js → render(). -->
 <header><h1 id="title">Meet Day Handler</h1><span class="meta" id="meta"></span><span class="saved" id="saved"></span></header>
 <nav id="nav"></nav>
-<main id="view"></main>
+<main id="view">
+  <!-- Shown only if the scripts fail to load; render() replaces it as soon as the app starts. -->
+  <div style="font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:20px;border:2px solid #b45309;border-radius:10px;background:#fef3c7;color:#78350f">
+    <b>The app didn't load.</b> The <code>css</code> and <code>js</code> folders must sit right next to <code>index.html</code>.
+    <ul>
+      <li><b>On GitHub:</b> open your repository. You should see <code>css/</code>, <code>js/</code> and <code>index.html</code> together at the top level.
+        If the folders are missing, upload again by <i>dragging</i> the folders onto the upload page (the "choose your files" button can't pick folders).</li>
+      <li><b>On your computer:</b> unzip the download first (right-click → Extract All), then open <code>index.html</code> from the extracted folder.</li>
+    </ul>
+  </div>
+</main>
 <div id="printArea"></div>
 
 <!-- An offline copy puts its saved plan here. Keep this line ABOVE the scripts. -->

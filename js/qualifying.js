@@ -5,8 +5,8 @@
 
    The sheet is a human-formatted page, not a clean table, so the parser
    walks it row by row:
-     • a title row in CAPITALS sets the section (Nationals / Collegiate
-       team roster / Collegiate independent / something we ignore)
+     • a title row sets the section (Nationals / Collegiate team roster /
+       Collegiate independent / something we ignore). See sectionFromRow().
      • a header row like  "WOMEN'S RAW, -44kg, -48kg, …"  sets sex,
        equipment and which column is which weight class
      • the rows after it are data: "Open, 215, 282.5, …" or "kgs, 165, …"
@@ -21,6 +21,8 @@
 const QT_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRQ4hxqV6Rx-xqG0L212wPJYlvKpOMhcEV18O3oYh6ZszHOuLlVFLkHRCk-ekW4U7ekygKkiS3l_laK/pub?output=csv';
 const QT_PAGE = 'https://www.usapowerlifting.com/national-qualifying-totals';
 const QT_MAX_AGE_MS = 6 * 3600 * 1000;   // re-download at most every 6 hours
+/** Bump when the parser changes: copies cached by an older parser are ignored and re-downloaded. */
+const QT_PARSER = 2;
 
 const WEIGHT_CLASSES = {
   F: ['44', '48', '52', '56', '60', '65', '70', '75', '82.5', '90', '100', '100+'],
@@ -45,7 +47,6 @@ function normalizeClass(text) {
 /* ---------- Parsing the sheet ---------- */
 
 const HEADER_RE = /^(WOMEN|MEN)(['’]?S)?\s+(RAW|EQUIPPED|CLASSIC)\b/i;
-const IGNORED_SECTIONS_RE = /HIGH SCHOOL|REGIONAL|BENCH|MILITARY|EMPOWER|ADAPTIVE|\bMX\b|SPECIAL OLYMPIC/;
 
 /** Header row → { sex, equip, columns: { cellIndex: weightClass } } or null. */
 function readHeaderRow(cells) {
@@ -61,20 +62,27 @@ function readHeaderRow(cells) {
   return { sex: m[1].toUpperCase() === 'WOMEN' ? 'F' : 'M', equip: m[3].toUpperCase() === 'EQUIPPED' ? 'equipped' : 'raw', columns };
 }
 
-/** Only rows written mostly in CAPITALS count as titles, so explanatory notes don't switch sections. */
-function isTitleRow(text) {
-  const letters = text.replace(/[^A-Za-z]/g, '');
-  return letters.length > 0 && letters.replace(/[^A-Z]/g, '').length / letters.length >= 0.7;
-}
-
-/** Given a title row, return the new {section, sub}. */
-function sectionFromTitle(text, current) {
-  const T = text.toUpperCase();
-  if (/COLLEGIATE/.test(T)) return { section: 'collegiate', sub: /INDEPENDENT|NON[- ]?ROSTER|NOT ON/.test(T) ? 'independent' : 'team' };
-  if (current.section === 'collegiate' && /INDEPENDENT|NON[- ]?ROSTER/.test(T)) return { section: 'collegiate', sub: 'independent' };
-  if (IGNORED_SECTIONS_RE.test(T)) return { section: 'other', sub: current.sub };
-  if (/NATIONALS|MASTERS\/OPEN|OPEN\/JUNIOR/.test(T)) return { section: 'nationals', sub: current.sub };
-  return current;
+/**
+ * Does this (non-data) row start a new section? Returns the new {section, sub} or null.
+ * Section titles are recognised by how their FIRST cell starts, because explanatory notes
+ * mention the same words in passing (e.g. "…must be done at a State, Regional, National…").
+ *   "2027 USA Powerlifting Nationals", "RAW MASTERS/OPEN/…"         → nationals
+ *   "COLLEGIATE NATIONALS …"                                         → collegiate (team roster by default)
+ *   "*QTs for Athletes on Team Scoring Rosters …" / "*QTs Independent Athletes …" → which collegiate table
+ *   "HIGH SCHOOL …", "2026 REGIONALS", "RAW BENCH …", "Military/Police/Fire Nationals", … → ignored
+ */
+function sectionFromRow(firstCell, where) {
+  const t = firstCell.replace(/^[\s*]+/, '').replace(/^\d{4}\s+/, '').toUpperCase();
+  if (/^COLLEGIATE/.test(t)) return { section: 'collegiate', sub: /INDEPENDENT/.test(t) ? 'independent' : 'team' };
+  if (where.section === 'collegiate' && /^QTS?\b/.test(t)) {
+    if (/INDEPENDENT/.test(t)) return { section: 'collegiate', sub: 'independent' };
+    if (/ROSTER/.test(t)) return { section: 'collegiate', sub: 'team' };
+  }
+  if (/^(HIGH SCHOOL|JUNIOR HIGH|REGIONAL|((RAW|EQUIPPED|YOUTH)\s+)?BENCH|MILITARY|EMPOWER|ADAPTIVE|MX\b|SPECIAL OLYMPIC)/.test(t)) {
+    return { section: 'other', sub: where.sub };
+  }
+  if (/^(USA POWERLIFTING\s+)?NATIONALS|^(RAW|EQUIPPED)\s+MASTERS\/OPEN/.test(t)) return { section: 'nationals', sub: where.sub };
+  return null;
 }
 
 function parseQualifyingSheet(csvText) {
@@ -82,10 +90,14 @@ function parseQualifyingSheet(csvText) {
   let where = { section: 'nationals', sub: 'team' };
   let header = null;
 
+  // Store a value, but never overwrite one already read: the sheet lists Nationals and
+  // Collegiate before High School / Regionals, so a misread later table can't clobber them.
   const put = (path, cls, value) => {
     let node = out;
     for (const key of path) node = (node[key] ??= {});
+    if (node[cls] !== undefined) return false;
     node[cls] = value;
+    return true;
   };
 
   for (const raw of parseCSV(csvText)) {
@@ -103,53 +115,74 @@ function parseQualifyingSheet(csvText) {
     const noteOnly = header && label && numbers === 0 && cells[firstCol] && cols.every(i => i === firstCol || !cells[i]);
 
     if (header && (numbers >= 3 || noteOnly)) {
-      if (where.section === 'other' || !label || /^lb/i.test(label)) continue;   // ignore sections / lb rows we don't use
-      const key = where.section === 'collegiate' ? (/^kg/i.test(label) ? 'kg' : label) : label;
-      const path = where.section === 'collegiate'
-        ? ['collegiate', where.sub, header.equip, header.sex, key]
-        : ['nationals', header.equip, header.sex, key];
-      if (noteOnly) {           // e.g. "Total in a sanctioned meet" applies to every class
+      if (where.section === 'other' || !label) continue;
+      let path;
+      if (where.section === 'collegiate') {
+        if (!/^kgs?$/i.test(label)) continue;     // only the plain "kgs" row (not lbs, not "kgs (Varsity)")
+        path = ['collegiate', where.sub, header.equip, header.sex, 'kg'];
+      } else {
+        path = ['nationals', header.equip, header.sex, label];
+      }
+      if (noteOnly) {           // e.g. "A Raw Total of at least 75kg…" applies to every class
         cols.forEach(i => put(path, header.columns[i], cells[firstCol]));
         continue;
       }
       for (const i of cols) {
         if (!cells[i]) continue;
         const n = /^\d/.test(cells[i]) ? toNumber(cells[i]) : null;
-        put(path, header.columns[i], n ?? cells[i]);
-        if (n != null) out.count++;
+        if (put(path, header.columns[i], n ?? cells[i]) && n != null) out.count++;
       }
       continue;
     }
 
-    const text = cells.filter(Boolean).join(' ');
-    if (isTitleRow(text)) {
-      const next = sectionFromTitle(text, where);
-      if (next !== where) { where = next; header = null; }
-    }
+    const firstCell = cells.find(Boolean);
+    const next = sectionFromRow(firstCell, where);
+    if (next) { where = next; header = null; }
   }
   return out;
 }
 
+/** Which tables were found, for the status line and sanity checks. */
+function qualifyingCoverage(data) {
+  const has = obj => !!obj && Object.keys(obj).length > 0;
+  return {
+    nationalsRaw: has(data?.nationals?.raw?.F) && has(data?.nationals?.raw?.M),
+    team: has(data?.collegiate?.team?.raw?.F?.kg) && has(data?.collegiate?.team?.raw?.M?.kg),
+    independent: has(data?.collegiate?.independent?.raw?.F?.kg) && has(data?.collegiate?.independent?.raw?.M?.kg),
+  };
+}
+
 /* ---------- Downloading ---------- */
+
+/** The cached sheet data, or null if none / it was read by an older (buggy) parser. */
+function qualifyingData() {
+  return state.qt?.parser === QT_PARSER ? state.qt.data || null : null;
+}
 
 let qtLoading = false;
 
 /** Download the sheet (unless the cached copy is fresh, or force=true). Re-renders when done. */
 async function refreshQualifying(force = false) {
   if (qtLoading) return;
-  if (!force && state.qt?.fetchedAt && Date.now() - state.qt.fetchedAt < QT_MAX_AGE_MS) return;
+  const fresh = qualifyingData() && Date.now() - state.qt.fetchedAt < QT_MAX_AGE_MS;
+  if (!force && fresh) return;
   qtLoading = true;
   try {
     const res = await fetch(QT_URL, { cache: 'no-store' });
     if (!res.ok) throw new Error('USAPL sheet returned HTTP ' + res.status);
     const data = parseQualifyingSheet(await res.text());
-    if (!data.count || !Object.keys(data.nationals).length) {
-      throw new Error('The sheet loaded, but its layout has changed and the totals could not be read');
+    const found = qualifyingCoverage(data);
+    if (!data.count || !found.nationalsRaw || !found.team || !found.independent) {
+      const missing = [!found.nationalsRaw && 'Raw Nationals', !found.team && 'Collegiate team roster', !found.independent && 'Collegiate independent']
+        .filter(Boolean).join(', ');
+      throw new Error(`The sheet loaded, but its layout has changed and some totals could not be read (${missing || 'all'})`);
     }
-    state.qt = { fetchedAt: Date.now(), data, error: null };
+    state.qt = { fetchedAt: Date.now(), parser: QT_PARSER, data, error: null };
   } catch (e) {
     const msg = (e.message || String(e)).replace('Failed to fetch', 'Could not reach the USAPL sheet (offline?)');
-    state.qt = { ...(state.qt || {}), error: msg, triedAt: Date.now() };   // keep the last good copy
+    // Keep the last good copy, unless it was read by an older parser (then drop it: wrong numbers are worse than none).
+    const keep = qualifyingData() ? state.qt : {};
+    state.qt = { ...keep, error: msg, triedAt: Date.now() };
   }
   qtLoading = false;
   savePlan();
@@ -160,13 +193,13 @@ async function refreshQualifying(force = false) {
 
 /** Divisions offered in the dropdown (from the sheet when loaded). */
 function nationalsDivisions(sex, equip) {
-  const fromSheet = state.qt?.data?.nationals?.[equip || 'raw']?.[sex];
+  const fromSheet = qualifyingData()?.nationals?.[equip || 'raw']?.[sex];
   return fromSheet ? Object.keys(fromSheet) : DEFAULT_DIVISIONS;
 }
 
 /** Raw sheet values (kg) for a lifter: { nat, col }, each a number, a note string or null. */
 function sheetQualifying(lifter) {
-  const d = state.qt?.data;
+  const d = qualifyingData();
   if (!d || !lifter.sex || !lifter.cls) return { nat: null, col: null };
   const eq = lifter.equip || 'raw';
   return {
@@ -200,6 +233,6 @@ function qualifyingSourceText(lifter, which) {
   if (q.source === 'sheet') return 'USAPL sheet · ' + (which === 'col' ? (lifter.roster ? 'team roster' : 'independent') : esc(lifter.division));
   if (q.source === 'note') return 'sheet says: ' + esc(q.note);
   if (!lifter.sex || !lifter.cls) return 'set sex &amp; weight class';
-  if (!state.qt?.data) return 'sheet not loaded yet';
+  if (!qualifyingData()) return 'sheet not loaded yet';
   return 'not on sheet for this lifter';
 }

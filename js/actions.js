@@ -170,7 +170,7 @@ function fileDate() { return state.meet.date || todayStr(); }
 function keepQualifyingCache(plan) {
   const qt = state.qt;
   state = normalizePlan(plan);
-  if (!state.qt?.data && qt?.data) state.qt = qt;
+  if (!qualifyingData() && qt?.parser === QT_PARSER && qt?.data) state.qt = qt;
 }
 
 /**

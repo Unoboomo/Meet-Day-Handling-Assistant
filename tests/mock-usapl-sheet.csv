@@ -1,32 +1,88 @@
-"2027 USA POWERLIFTING NATIONALS",,,,,,,,,,,,,
-Scroll to appropriate National event,,,,,,,,,,,,,
-,,,,,,,,,,,,,
-"   EQUIPPED MASTERS/OPEN/JUNIOR/TEEN",,,,,,,,,,,,,
+,"To qualify for Raw, you must achieve a Raw Total.",,,,,,,,,,,,
+
+,"2027 USA Powerlifting Nationals",,,,,,,,,,,,
+
+,"   EQUIPPED MASTERS/OPEN/JUNIOR/TEEN (QTs updated 9.14.24)",,,,,,,,,,,,
+,"   Qualification may be done at any USA Powerlifting or IDFPA meet",,,,,,,,,,,,
+
 ,WOMEN'S EQUIPPED,-44kg,-48kg,-52kg,-56kg,-60kg,-65kg,-70kg,-75kg,-82.5kg,-90kg,-100kg,100kg+
-,    Open,200,250,300,320,340,360,380,400,410,420,430,440
-,,,,,,,,,,,,,
-"   RAW MASTERS/OPEN/JUNIOR/TEEN/YOUTH (QTs updated 7.18.25)",,,,,,,,,,,,,
-"Totals must be achieved at a state or regional
-championship meet.",,,,,,,,,,,,,
+,"    Open",167.5,230,250,270,290,300,310,320,330,340,350,360
+,"    Junior(20-23)",130,137.5,150,150,150,150,150,150,150,150,150,150
+,"    Teen(14-19)",120,127.5,140,140,140,140,140,140,140,140,140,140
+,"    Master (40+)","      A total of at least 75kg must be accomplished in a USAPL Sanctioned Meet",,,,,,,,,,,
+,MEN'S EQUIPPED,-52kg,-56kg,-60kg,-67.5kg,-75kg,-82.5kg,-90kg,-100kg,-110kg,-125kg,-140kg,140kg+
+,"    Open",270,367.5,500,500,500,500,500,500,500,500,500,500
+,"    Junior(20-23)",252.5,275,450,450,450,450,450,450,450,450,450,450
+,"    Master (40+)","      A total of at least 75kg must be accomplished in a USAPL Sanctioned Meet",,,,,,,,,,,
+,"   RAW MASTERS/OPEN/JUNIOR/TEEN/YOUTH (QTs updated 7.18.25)",,,,,,,,,,,,
+,"   Raw Open, Junior & Teen division totals must be done at a State, Regional, National, or International event.",,,,,,,,,,,,
+,"   Raw Masters & Youth qualification may be done at any USA Powerlifting or IDFPA meet",,,,,,,,,,,,
+
 ,WOMEN'S RAW,-44kg,-48kg,-52kg,-56kg,-60kg,-65kg,-70kg,-75kg,-82.5kg,-90kg,-100kg,100kg+
-,    Open,215,282.5,335,352.5,380,395,405,420,422.5,422.5,440,457.5
-,    Junior (20-23),190,250,300,320,345,360,370,380,385,385,400,410
-,    Master’s (70+),Total in a sanctioned meet,,,,,,,,,,,
+,"    Open",215,282.5,335,352.5,380,395,405,420,422.5,422.5,440,457.5
+,"    Junior (20-23)",170,230,280,300,345,360,370,380,385,385,400,410
+,"    Teen 3 (18-19)",132.5,205,250,250,250,250,250,250,250,250,250,250
+,"    Youth (8-13)","      A Raw Total of at least 75kg must be accomplished in a USAPL Sanctioned Meet",,,,,,,,,,,
+,"    Master 1 (40-49)",130,200,260,260,260,260,260,260,260,260,260,260
+,"    Master’s (70+)","      A Raw Total of at least 75kg must be accomplished in a USAPL Sanctioned Meet",,,,,,,,,,,
 ,MEN'S RAW,-52kg,-56kg,-60kg,-67.5kg,-75kg,-82.5kg,-90kg,-100kg,-110kg,-125kg,-140kg,140kg+
-,    Open,310,405,485,560,632.5,672.5,717.5,727.5,742.5,755,770,780
-,,,,,,,,,,,,,
-"   COLLEGIATE NATIONALS (updated 6.18.26)",,,,,,,,,,,,,
-"   TEAM SCORING ROSTER ATHLETES",,,,,,,,,,,,,
+,"    Open",310,405,485,560,632.5,672.5,717.5,727.5,742.5,755,770,780
+,"    Junior (20-23)",267.5,332.5,600,600,600,600,600,600,600,600,600,600
+,"    Master 1 (40-49)",247.5,305,550,550,550,550,550,550,550,550,550,550
+,"    Master’s (70+)","      A Raw Total of at least 75kg must be accomplished in a USAPL Sanctioned Meet",,,,,,,,,,,
+,"   RAW BENCH MASTERS/OPEN/JUNIOR/TEEN",,,,,,,,,,,,
+,"   EQUIPPED BENCH MASTERS/OPEN/JUNIOR/TEEN",,,,,,,,,,,,
+
+,"   Equipped Bench","      A Total in a USAPL Sanctioned Meet",,,,,,,,,,,
+,"   Raw Bench","      A Raw Total in a USAPL Sanctioned Meet",,,,,,,,,,,
+
+,"   COLLEGIATE NATIONALS (updated 6.18.26)",,,,,,,,,,,,
+,"   *QTs for Athletes on Team Scoring Rosters  Read Me! Qualification may be done at any USA Powerlifting meet",,,,,,,,,,,,
+,WOMEN EQUIPPED,44,48,52,56,60,65,70,75,82.5,90,100,100+
+,"    kgs",195,210,300,300,300,300,300,300,300,300,300,300
+,MEN EQUIPPED,52,56,60,67.5,75,82.5,90,100,110,125,140,140+
+,"    kgs",340,375,600,600,600,600,600,600,600,600,600,600
 ,WOMEN RAW,44,48,52,56,60,65,70,75,82.5,90,100,100+
-,    kgs,165,200,230,250,280,305,320,325,340,350,370,380
+,"    kgs",165,200,230,250,280,305,320,325,340,350,370,380
 ,MEN RAW,52,56,60,67.5,75,82.5,90,100,110,125,140,140+
-,    kgs,300,330,370,500,575,600,630,640,650,660,670,675
-"   COLLEGIATE NATIONALS - INDEPENDENT ATHLETES",,,,,,,,,,,,,
-"For athletes not on a team roster",,,,,,,,,,,,,
+,"    kgs",300,330,370,500,575,600,630,640,650,660,670,675
+
+,"   COLLEGIATE NATIONALS (updated 6.18.26)",,,,,,,,,,,,
+,"   *QTs Independent Athletes   Read Me! Qualification may be done at any USA Powerlifting meet",,,,,,,,,,,,
+,WOMEN EQUIPPED,44,48,52,56,60,65,70,75,82.5,90,100,100+
+,"    kgs",195,280,350,350,350,350,350,350,350,350,350,350
+,MEN EQUIPPED,52,56,60,67.5,75,82.5,90,100,110,125,140,140+
+,"    kgs",340,450,700,700,700,700,700,700,700,700,700,700
 ,WOMEN RAW,44,48,52,56,60,65,70,75,82.5,90,100,100+
-,    kgs,195,265,300,330,360,380,410,415,415,420,435,455
+,"    kgs",195,265,300,330,360,380,410,415,415,420,435,455
 ,MEN RAW,52,56,60,67.5,75,82.5,90,100,110,125,140,140+
-,    kgs,330,455,500,560,650,700,715,725,735,745,720,700
-"   2026 REGIONALS",,,,,,,,,,,,,
-,WOMEN'S RAW,-44kg,-48kg,-52kg,-56kg,-60kg,-65kg,-70kg,-75kg,-82.5kg,-90kg,-100kg,100kg+
-,    Open,1,1,1,1,1,1,1,1,1,1,1,1
+,"    kgs",330,455,500,560,650,700,715,725,735,745,720,700
+
+,"HIGH SCHOOL NATIONALS (QTs updated 7.6.26) Qualification may be done at any USA Powerlifting meet",,,,,,,,,,,,
+,"USA Powerlifting accepts qualifying totals from High School State Championships sanctioned by either USA Powerlifting or a state association",,,,,,,,,,,,
+
+
+,WOMEN EQUIPPED,44,48,52,56,60,65,70,75,82.5,90,100,100+
+,"    kgs (Varsity)",130,152.5,201,201,201,201,201,201,201,201,201,201
+,"    kgs (JV)",122.5,130,199,199,199,199,199,199,199,199,199,199
+,MEN EQUIPPED,52,56,60,67.5,75,82.5,90,100,110,125,140,140+
+,"    kgs (Varsity)",230,272.5,401,401,401,401,401,401,401,401,401,401
+,"    kgs (JV)",212.5,212.5,399,399,399,399,399,399,399,399,399,399
+,"Junior High School","      A Equipped Total of at least 75kg based on the criteria listed above",,,,,,,,,,,
+,WOMEN RAW,44,48,52,56,60,65,70,75,82.5,90,100,100+
+,"    kgs (Varsity)",130,152.5,202,202,202,202,202,202,202,202,202,202
+,"    kgs (JV)",122.5,130,198,198,198,198,198,198,198,198,198,198
+,MEN RAW,52,56,60,67.5,75,82.5,90,100,110,125,140,140+
+,"    kgs (Varsity)",230,272.5,402,402,402,402,402,402,402,402,402,402
+,"    kgs (JV)",212.5,212.5,398,398,398,398,398,398,398,398,398,398
+,"Junior High School","      A Raw Total of at least 75kg based on the criteria listed above",,,,,,,,,,,
+
+,"2026 REGIONALS",,,,,,,,,,,,
+
+,WOMEN RAW / EQUIPPED,-44kg,-48kg,-52kg,-56kg,-60kg,-65kg,-70kg,-75kg,-82.5kg,-90kg,-100kg,100kg+
+,"    Open",1,1,1,1,1,1,1,1,1,1,1,1
+,MEN RAW / EQUIPPED,-52kg,-56kg,-60kg,-67.5kg,-75kg,-82.5kg,-90kg,-100kg,-110kg,-125kg,-140kg,140kg+
+,"    Open",2,2,2,2,2,2,2,2,2,2,2,2
+
+,"Military/Police/Fire Nationals","      A Total in a USAPL Sanctioned Meet",,,,,,,,,,,
+,"EmpowerID Nationals","      A Total in a USAPL Sanctioned Meet",,,,,,,,,,,

@@ -150,7 +150,7 @@ function totalsCard(l) {
     return v == null ? '—' : `${formatWeight(v)} ${unit}${otherUnitHTML(v)}`;
   };
 
-  const sheetError = state.qt?.error && !state.qt?.data
+  const sheetError = state.qt?.error && !qualifyingData()
     ? `<div class="warnbox">${esc(state.qt.error)}. Qualifying totals will fill in once the USAPL sheet loads (Meet &amp; Flights tab → Refresh), or type them in as overrides.</div>` : '';
 
   const plannedRows = ['Openers', '2nd attempts', '3rd attempts'].map((label, n) => `<tr>
