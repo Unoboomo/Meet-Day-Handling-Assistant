@@ -417,6 +417,8 @@ function attachEventHandlers() {
   const view = document.getElementById('view');
   view.addEventListener('focusin', onFieldFocus);
   view.addEventListener('input', onFieldEvent);
+  view.addEventListener('input', e => { if (e.target.classList?.contains('notes-box')) fitNotesBox(e.target); });
+  window.addEventListener('resize', () => fitNotesBoxes());
   view.addEventListener('change', onFieldEvent);
   document.addEventListener('click', onClick);
 }

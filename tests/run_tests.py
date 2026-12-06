@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (225 checks).
+Meet Day Handler: automated test suite (232 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -488,6 +488,24 @@ async def main():
     await pg.emulate_media(media='screen'); await pg.keyboard.press('Escape')
     check('no JS errors (bug-sweep checks)',not errs,errs)
     await E(pg,"()=>{listBackups().filter(b=>b.manual).forEach(b=>deleteBackup(b.key));keepQualifyingCache(examplePlan());state.ui.tab='lifters';savePlan();render()}")   # clean slate for later tests
+
+    # ================= 6f. multi-line stretching notes =================
+    nctx=await newctx(); nerrs=[]; npg=await page(nctx,nerrs)
+    await npg.goto(URL); await npg.wait_for_timeout(300)
+    await npg.evaluate("keepQualifyingCache(examplePlan());state.ui.tab='lifters';savePlan();render()")
+    nb=npg.locator('textarea.notes-box[data-k="warmups.squat.stretchNotes"]')
+    check('stretching notes are a growing text box',await nb.count()==1 and await nb.get_attribute('rows')=='1')
+    h1=await nb.evaluate('e=>e.offsetHeight')
+    await nb.click(); await nb.fill(''); await nb.type('hips 90/90\nankle rocks\nbanded t-spine')
+    check('box grows with more lines, keeps focus',await nb.evaluate('e=>e.offsetHeight')>h1+20 and await nb.evaluate('e=>e===document.activeElement'))
+    check('line breaks are saved',await E(npg,"state.lifters[0].warmups.squat.stretchNotes")=='hips 90/90\nankle rocks\nbanded t-spine')
+    pre=await E(npg,"preMeetReportHTML()"); full=await E(npg,"reportHTML()")
+    check('both PDFs keep the notes on separate lines','notes-text">hips 90/90\nankle rocks\nbanded t-spine<' in pre and 'notes-text">hips 90/90\nankle rocks\nbanded t-spine<' in full)
+    check('short lists squeeze the notes onto one line',await E(npg,"oneLine('hips\\n\\nankles \\n')")=='hips · ankles')
+    await nb.type(' *'); await npg.wait_for_timeout(100)
+    check('* still highlights the notes box',await nb.evaluate("e=>e.classList.contains('todo')"))
+    check('no JS errors (notes box)',not nerrs,nerrs)
+    await nctx.close()
 
     # ================= 6e. Rulebook tab =================
     rctx=await newctx(); rerrs=[]; rp=await page(rctx,rerrs)

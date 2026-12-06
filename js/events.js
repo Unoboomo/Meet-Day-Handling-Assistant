@@ -79,10 +79,15 @@ function rackText(lifter, lift) {
   return '';
 }
 
+/** Multi-line notes squeezed onto one line: "hips\nankles" → "hips · ankles". */
+function oneLine(text) {
+  return String(text || '').split(/\n+/).map(s => s.trim()).filter(Boolean).join(' · ');
+}
+
 /** Small grey note after an event's name: rack heights for attempts, notes for stretching. */
 function eventNoteHTML(e) {
   if (e.kind === 'att' && e.rack) return ` <span class="rack">${esc(e.rack)}</span>`;
-  if (e.kind === 'stretch' && e.notes) return ` <span class="rack">${esc(e.notes)}</span>`;
+  if (e.kind === 'stretch' && e.notes) return ` <span class="rack">${esc(oneLine(e.notes))}</span>`;   // short lists: one line
   return '';
 }
 
@@ -102,7 +107,7 @@ function eventWeightHTML(e) {
 
 /** Weight as plain text (for tooltips). */
 function eventWeightText(e) {
-  if (e.kind === 'stretch') return e.notes || '';
+  if (e.kind === 'stretch') return oneLine(e.notes);
   if (e.kind === 'att') return e.r ? `${formatRange(e.r)} ${meetUnit()} (${otherUnitRangeText(e.r)})` : '—';
   return e.w != null ? `${formatWeight(e.w)} × ${e.reps} (${otherUnitText(e.w)})` : '—';
 }

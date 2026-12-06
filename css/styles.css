@@ -66,6 +66,11 @@ select {
 
 input:focus, select:focus, textarea:focus { outline: 2px solid #18181b; outline-offset: -1px; border-color: #18181b; }
 textarea { min-height: 140px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+/* Notes box: one line until you need more, then grows with the text */
+textarea.notes-box { min-height: 0; font-family: inherit; resize: vertical; overflow: hidden;
+  field-sizing: content; line-height: 1.4; display: block; width: 100%; }
+/* Notes written over several lines keep their line breaks (page, popup and PDFs) */
+.notes-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
 input.invalid { border-color: var(--bad); }
 /* "*" = still to fill in */
 input.todo { background: #fdefb8; border-color: #e0a526; box-shadow: 0 0 0 1px #e0a526; }
@@ -201,7 +206,8 @@ tr.live-row { background: #fefce8; }
 .wut input { width: 72px; }
 .wut td.cw { font-weight: 700; white-space: nowrap; }
 .wut .opener td { background: var(--soft); font-weight: 700; }
-.stretch-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; padding: 10px; background: var(--soft); border-radius: 8px; }
+.stretch-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; padding: 10px; background: var(--soft); border-radius: 8px; }
+.stretch-row .stretch-when { padding-top: 24px; }
 
 /* ---------- Live tracking card ---------- */
 .live { border: 2px solid #18181b; }

@@ -36,6 +36,24 @@ function field(scope, path, value, options = {}) {
     ${hasTodo(value) ? 'title="Marked with * : still to fill in"' : ''} autocomplete="off">`;
 }
 
+/** A notes box that starts one line tall and grows as you type (Enter adds a new line). */
+function notesBox(scope, path, value, options = {}) {
+  const todo = hasTodo(value);
+  return `<textarea class="notes-box${todo ? ' todo' : ''}" rows="1" data-scope="${scope}" data-k="${path}"
+    inputmode="text" autocapitalize="sentences" autocorrect="off" spellcheck="false" autocomplete="off"
+    placeholder="${esc(options.placeholder || '')}" ${todo ? 'title="Marked with * : still to fill in"' : ''}>${esc(value)}</textarea>`;
+}
+
+/** Size every notes box to fit its text (for browsers without CSS field-sizing). */
+function fitNotesBoxes(root = document) {
+  root.querySelectorAll('textarea.notes-box').forEach(fitNotesBox);
+}
+function fitNotesBox(box) {
+  if (CSS.supports?.('field-sizing', 'content')) return;
+  box.style.height = 'auto';
+  box.style.height = (box.scrollHeight + 2) + 'px';
+}
+
 /* ---------- Sections you can mark as checked ----------
    A checked section turns green and folds down to its title ("Show" peeks without un-checking).
    A section with "*" fields can't be checked until they're filled in.
@@ -159,6 +177,7 @@ function render() {
   const notice = pageNotice ? `<div class="warnbox noprint">${esc(pageNotice)} ${button('OK', 'dismissNotice', {}, 'btn sm')}</div>` : '';
   morphHTML(document.getElementById('view'), notice + view());   // in place: keeps the field you're typing in
   document.getElementById('popup').innerHTML = eventPopupHTML();
+  fitNotesBoxes(document.getElementById('view'));
   restoreFocus(keep);
 }
 

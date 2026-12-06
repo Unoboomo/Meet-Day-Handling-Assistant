@@ -66,7 +66,7 @@ function reportWarmups(l, L, times) {
   const calc = computeWarmups(l, L, times);
   const opener = attemptWeight(l, L, 0);
   const stretchRow = calc.stretch ? `<tr><td>–</td><td colspan="2"><b>Stretching / mobility · ${formatWeight(calc.stretch.minutes)} min</b>
-    ${calc.stretch.notes ? `<span class="hint">${esc(calc.stretch.notes)}</span>` : ''}</td><td>${formatTime(calc.stretch.time)}</td>
+    ${calc.stretch.notes?.trim() ? `<div class="hint notes-text">${esc(calc.stretch.notes.trim())}</div>` : ''}</td><td>${formatTime(calc.stretch.time)}</td>
     <td class="hint">≈${calc.stretch.attemptsBefore} att · ${Math.round(calc.stretch.minutesBefore)} min</td></tr>` : '';
   const rows = stretchRow + calc.sets.map((s, i) => `<tr><td>${i + 1}</td>
     <td><b>${formatWeight(s.weight)} × ${esc(s.reps)}</b>${otherUnitHTML(s.weight)}</td>
@@ -125,7 +125,7 @@ function preMeetWarmups(l, L) {
   const opener = parseAttempt(l.attempts[L][0]);
   const stretchMin = toNumber(plan.stretchMin) || 0;
   const stretch = stretchMin > 0 ? `<tr><td>–</td><td colspan="3"><b>Stretching / mobility · ${formatWeight(stretchMin)} min</b>
-      ${plan.stretchNotes ? `<span class="hint">${esc(plan.stretchNotes)}</span>` : ''}</td><td>then set 1</td></tr>` : '';
+      ${plan.stretchNotes.trim() ? `<div class="hint notes-text">${esc(plan.stretchNotes.trim())}</div>` : ''}</td><td>then set 1</td></tr>` : '';
   const rows = calc.sets.map((s, i) => {
     const last = i === calc.sets.length - 1;
     const pct = s.pctOfBase != null ? Math.round(s.pctOfBase) + '%' : '';

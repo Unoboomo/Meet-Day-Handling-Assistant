@@ -226,7 +226,7 @@ function chartRow(lifter, events, x) {
   }).join('');
   const stretches = events.filter(e => e.kind === 'stretch').map(e =>
     `<div class="g-stretch lift-${e.L}" data-act="showEvent" data-ev="${esc(eventKey(e))}" style="left:${x(e.t)}px;width:${Math.max(4, x(e.t + e.minutes) - x(e.t))}px"
-      title="${esc(`${lifter.name} · ${eventLabel(e)}${e.notes ? ' · ' + e.notes : ''} · ${formatTime(e.t)}`)}"></div>`).join('');
+      title="${esc(`${lifter.name} · ${eventLabel(e)}${e.notes ? ' · ' + oneLine(e.notes) : ''} · ${formatTime(e.t)}`)}"></div>`).join('');
   const marks = events.filter(e => e.kind !== 'stretch').map(e => {
     const tip = esc(`${lifter.name} · ${eventLabel(e)}${e.rack ? ' · ' + e.rack : ''} · ${eventWeightText(e)} · ${formatTime(e.t)}`);
     const cls = `lift-${e.L} ${e.overlap ? 'g-cf' : ''}`;
@@ -273,7 +273,7 @@ function eventPopupHTML() {
   rows.push(['Time', `<b>${formatTime(e.t)}</b>${showCountdown ? (e.t >= now ? ` · in <span data-until="${e.t}">${formatCountdown(e.t - now)}</span>` : ' · done') : ''}`]);
   if (e.kind === 'stretch') {
     rows.push(['Length', `${formatWeight(e.minutes)} min, then warm-up set 1`]);
-    if (e.notes) rows.push(['Notes', esc(e.notes)]);
+    if (e.notes?.trim()) rows.push(['Notes', `<div class="notes-text">${esc(e.notes.trim())}</div>`]);
   } else {
     rows.push(['Weight', eventWeightHTML(e)]);
     if (eventPlates(e)) rows.push(['Plates / side', eventPlates(e)]);

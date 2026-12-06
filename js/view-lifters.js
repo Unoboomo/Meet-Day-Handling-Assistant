@@ -282,8 +282,8 @@ function stretchRow(l, L, calc) {
     : (toNumber(plan.stretchMin) > 0 ? '' : 'No stretching block');
   return `<div class="stretch-row">
     <label style="max-width:150px">Stretching before set 1 (min) ${field('lifter', `warmups.${L}.stretchMin`, plan.stretchMin, { mode: 'numeric' })}</label>
-    <label style="flex:1;min-width:220px">Stretching / mobility notes ${field('lifter', `warmups.${L}.stretchNotes`, plan.stretchNotes, { mode: 'text', placeholder: ideas })}</label>
-    <div class="hint" style="padding-bottom:9px">${when}</div>
+    <label style="flex:1;min-width:220px">Stretching / mobility notes ${notesBox('lifter', `warmups.${L}.stretchNotes`, plan.stretchNotes, { placeholder: ideas })}</label>
+    <div class="hint stretch-when">${when}</div>
   </div>`;
 }
 
