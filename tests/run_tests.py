@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (213 checks).
+Meet Day Handler: automated test suite (225 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -30,6 +30,9 @@ srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--direc
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 URL = f'http://localhost:{PORT}/index.html'
 MOCK = (Path(__file__).parent / 'mock-usapl-sheet.csv').read_text()
+TINY_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
+            b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+RULEBOOK_URL = 'https://www.usapowerlifting.com/assets/general/PDFs/USAPL-Rulebook-v2026.2.pdf'
 results=[]
 def check(name,cond,detail=''):
     results.append((name,bool(cond),detail)); print(('PASS ' if cond else 'FAIL ')+name+('' if cond else f'  -> {detail}'))
@@ -486,6 +489,35 @@ async def main():
     check('no JS errors (bug-sweep checks)',not errs,errs)
     await E(pg,"()=>{listBackups().filter(b=>b.manual).forEach(b=>deleteBackup(b.key));keepQualifyingCache(examplePlan());state.ui.tab='lifters';savePlan();render()}")   # clean slate for later tests
 
+    # ================= 6e. Rulebook tab =================
+    rctx=await newctx(); rerrs=[]; rp=await page(rctx,rerrs)
+    await rp.goto(URL); await rp.wait_for_timeout(300)
+    await rp.click('nav button:has-text("Rulebook")')
+    check('Rulebook tab: nothing stored yet → download button and manual steps',await rp.locator('[data-act=rulebookDownload]').count()==1 and await rp.locator('.rulebook-steps a[href*="USAPL-Rulebook"]').count()==1)
+    await rctx.route(RULEBOOK_URL,lambda route: asyncio.ensure_future(route.abort()))
+    await rp.click('[data-act=rulebookDownload]'); await rp.wait_for_timeout(400)
+    check('USAPL blocks the download → clear fallback message',('download the PDF, then pick it' in await rp.locator('#rulebookMsg').inner_text()))
+    await rp.set_input_files('#rulebookFile',files=[{'name':'notes.pdf','mimeType':'application/pdf','buffer':b'hello, not a pdf'}]); await rp.wait_for_timeout(300)
+    check('a file that isn\'t really a PDF is refused',("isn't a PDF" in await rp.locator('#rulebookMsg').inner_text()) and await E(rp,"rulebookInfo")is None)
+    await rp.set_input_files('#rulebookFile',files=[{'name':'USAPL-Rulebook-v2026.2.pdf','mimeType':'application/pdf','buffer':TINY_PDF}]); await rp.wait_for_timeout(400)
+    check('picking the PDF stores it, shows the version and "works offline"',await rp.locator('.card:has-text("Version 2026.2"):has-text("Works offline")').count()==1)
+    check('"Open rulebook" opens the stored copy',(await rp.locator('#rulebookOpen').get_attribute('href')).startswith('blob:'))
+    check('the rulebook is not saved inside the plan (keeps plans and backups small)','Rulebook' not in (await E(rp,"localStorage.getItem('meetHandler.v1')") or '') or 'blob' not in await E(rp,"localStorage.getItem('meetHandler.v1')"))
+    await rp.reload(); await rp.wait_for_timeout(400); await rp.click('nav button:has-text("Rulebook")')
+    check('still there after a reload',await rp.locator('.card:has-text("Version 2026.2")').count()==1)
+    await rp.click('[data-act=askConfirm][data-key="rulebook:remove"]')
+    check('Remove asks first',await rp.locator('.confirm:has-text("Remove the rulebook")').count()==1 and await E(rp,"!!rulebookInfo"))
+    await rp.click('.confirm [data-act=rulebookRemove]'); await rp.wait_for_timeout(300)
+    check('Remove deletes it',await E(rp,"rulebookInfo")is None and await rp.locator('[data-act=rulebookDownload]').count()==1)
+    await rctx.unroute_all(behavior='ignoreErrors')
+    async def serve_pdf(route): await route.fulfill(status=200,body=TINY_PDF,headers={'content-type':'application/pdf','access-control-allow-origin':'*'})
+    await rctx.route(RULEBOOK_URL,serve_pdf)
+    await rp.click('[data-act=rulebookDownload]'); await rp.wait_for_timeout(500)
+    check('if USAPL allows it, "Download from USAPL" saves it in one tap',await rp.locator('.card:has-text("Version 2026.2")').count()==1)
+    rerrs=[e for e in rerrs if 'ERR_FAILED' not in e]   # the simulated blocked download
+    check('no JS errors (rulebook)',not rerrs,rerrs)
+    await rctx.close()
+
     # ================= 7. export / import round trip =================
     await pg.click('nav button:has-text("Save / Load")')
     async with pg.expect_download() as d: await pg.click('[data-act=exportPlan]')
@@ -641,12 +673,16 @@ async def main():
     # ================= 13. offline + updates (service worker) =================
     ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
     await pg.goto(URL); await pg.wait_for_timeout(300); await pg.click('nav button:has-text("Save / Load")'); await pg.click('[data-act=loadExample]')
+    await pg.click('nav button:has-text("Rulebook")')
+    await pg.set_input_files('#rulebookFile',files=[{'name':'USAPL-Rulebook-v2026.2.pdf','mimeType':'application/pdf','buffer':TINY_PDF}]); await pg.wait_for_timeout(300)
     await pg.wait_for_function("offlineStatus==='ready'",timeout=10000); await pg.reload(); await pg.wait_for_timeout(500)
     check('service worker controls the page',await E(pg,"!!navigator.serviceWorker.controller"))
     cached=await E(pg,"caches.open('mdh-v3').then(c=>c.keys()).then(k=>k.map(r=>new URL(r.url).pathname))")
     check('service worker cached every app file',all(f'/{p}' in cached for p in ['css/styles.css','js/main.js','js/view-timeline.js','js/storage.js','js/view-guide.js']),cached)
     await ctx.set_offline(True); await pg.reload(); await pg.wait_for_timeout(600)
     check('reload with no network: app + plan still there',await E(pg,"state.lifters.length")==2)
+    await pg.click('nav button:has-text("Rulebook")')
+    check('rulebook stored before going offline still opens offline',await pg.locator('.card:has-text("Version 2026.2")').count()==1)
     await ctx.set_offline(False)
     # push an "update" to the site: must be picked up when online
     s=open(f'{SITE}/js/storage.js').read().replace("const APP_VERSION = '","const APP_VERSION = 'UPDATED-"); open(f'{SITE}/js/storage.js','w').write(s)

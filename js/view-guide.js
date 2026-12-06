@@ -134,6 +134,7 @@ const GUIDE_TOPICS = [
         <li><b>Install it:</b> iPhone: Safari → Share → Add to Home Screen. Android: Chrome menu → Install app. It then opens with no signal.
           On iPhone the installed app keeps its <i>own</i> saved plan, separate from Safari's: plan inside the app, or export/import between them.</li>
         <li>Open the site once with signal after any update so your phone picks up the new version.</li>
+        <li><b>Rulebook tab:</b> load the official USAPL rulebook PDF once on each device. It's then stored there and opens with no signal. It isn't part of your plan file or backups.</li>
       </ul>`,
   },
   {

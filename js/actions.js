@@ -9,12 +9,15 @@
 
 const ACTIONS = {
   /* ----- navigation ----- */
-  tab(b) { state.ui.tab = b.dataset.tab; backupMessage = ''; openEventKey = null; window.scrollTo(0, 0); },
+  tab(b) { state.ui.tab = b.dataset.tab; backupMessage = ''; rulebookMessage = ''; openEventKey = null; window.scrollTo(0, 0); },
   /* ----- event popup & Now tab (view-only: nothing saved) ----- */
   showEvent(b) { openEventKey = b.dataset.ev; return renderOnly(); },
   closeEventPopup() { openEventKey = null; return renderOnly(); },
   openLifterFromPopup(b) { openEventKey = null; state.ui.sel = b.dataset.id; state.ui.tab = 'lifters'; window.scrollTo(0, 0); },
   clearNowPreview() { nowPreview = ''; return renderOnly(); },
+  /* ----- rulebook (stored on this device, not in the plan) ----- */
+  rulebookDownload() { if (!rulebookBusy) rulebookFromUSAPL(); return false; },
+  rulebookRemove() { removeRulebook().then(() => { rulebookMessage = 'Removed from this device.'; render(); }); return false; },
   dismissNotice() { pageNotice = ''; },
   askConfirm(b) { pendingConfirm = b.dataset.key; },
   /** "Mark as checked" ⇄ "✓ Checked" on a section. */
@@ -374,6 +377,10 @@ function onFieldEvent(e) {
   const el = e.target;
   if (el.id === 'importFile') { if (e.type === 'change') onFileChosen(e); return; }
   if (el.id === 'nowPreview') { if (e.type === 'change') { nowPreview = el.value; render(); } return; }   // not saved
+  if (el.id === 'rulebookFile') {
+    if (e.type === 'change') { const f = el.files[0]; el.value = ''; rulebookFromFile(f); }
+    return;
+  }
   if (!el.dataset?.k) return;
   if ((e.type === 'input') !== isTypingField(el)) return;
   const obj = scopeObject(el.dataset.scope);

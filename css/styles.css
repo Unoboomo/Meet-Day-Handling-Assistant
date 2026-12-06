@@ -116,6 +116,13 @@ input.todo { background: #fdefb8; border-color: #e0a526; box-shadow: 0 0 0 1px #
   .popup { top: auto; bottom: 0; left: 0; transform: none; width: 100%; border-radius: 14px 14px 0 0; }
   .now-grid { grid-template-columns: 1fr; }
 }
+/* Rulebook */
+.rulebook-steps { margin: 6px 0; padding-left: 20px; line-height: 1.9; }
+.rulebook-viewer { padding: 0; overflow: hidden; }
+.rulebook-viewer iframe { display: block; width: 100%; height: 80vh; border: 0; }
+a.btn { text-decoration: none; display: inline-block; }
+/* Phones: their built-in PDF viewer ("Open rulebook") works far better than an embedded one */
+@media (max-width: 820px), (pointer: coarse) { .rulebook-viewer { display: none; } }
 .todo-note { background: #fdefb8; color: #854d0e; border: 1px solid #e0a526; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
 
 button { font: inherit; cursor: pointer; }
