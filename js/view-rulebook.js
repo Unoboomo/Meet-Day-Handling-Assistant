@@ -14,8 +14,6 @@
 
 const RULEBOOK_URL = 'https://www.usapowerlifting.com/assets/general/PDFs/USAPL-Rulebook-v2026.2.pdf';
 const RULEBOOK_PAGE = 'https://www.usapowerlifting.com/technical/';
-const RULEBOOK_DB = 'meetDayHandler';
-const RULEBOOK_STORE = 'files';
 
 /** What's stored: { name, size, savedAt, version } (no PDF bytes), or null. Loaded at start-up. */
 let rulebookInfo = null;
@@ -25,30 +23,9 @@ let rulebookURL = null;
 let rulebookMessage = '';
 let rulebookBusy = false;
 
-/* ---------- Device storage (IndexedDB) ---------- */
+/* ---------- Device storage (see device-store.js) ---------- */
 
-function openRulebookDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(RULEBOOK_DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(RULEBOOK_STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function rulebookStore(mode, work) {
-  const db = await openRulebookDB();
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(RULEBOOK_STORE, mode);
-      const req = work(tx.objectStore(RULEBOOK_STORE));
-      tx.oncomplete = () => resolve(req?.result);
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error || new Error('Storage was refused'));
-    });
-  } finally { db.close(); }
-}
-
+const rulebookStore = (mode, work) => deviceStore('files', mode, work);
 const getStoredRulebook = () => rulebookStore('readonly', s => s.get('rulebook'));
 
 /** "USAPL-Rulebook-v2026.2.pdf" → "2026.2" (or '' if the name doesn't say). */
@@ -59,8 +36,7 @@ function rulebookVersion(name) {
 async function saveRulebook(blob, name) {
   const record = { blob, name, size: blob.size, savedAt: Date.now(), version: rulebookVersion(name) };
   await rulebookStore('readwrite', s => s.put(record, 'rulebook'));
-  // Ask the browser not to clear this storage when space runs low (best-effort).
-  try { await navigator.storage?.persist?.(); } catch (e) { /* not supported */ }
+  keepDeviceFiles();
   setRulebookInfo(record);
 }
 

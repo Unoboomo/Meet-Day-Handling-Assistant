@@ -1,5 +1,5 @@
 """
-Meet Day Handler: automated test suite (232 checks).
+Meet Day Handler: automated test suite (246 checks).
 
 Runs the real app in a headless Chrome and checks the maths, every feature,
 upgrading old saved plans, damaged data, offline mode and app updates.
@@ -32,6 +32,7 @@ URL = f'http://localhost:{PORT}/index.html'
 MOCK = (Path(__file__).parent / 'mock-usapl-sheet.csv').read_text()
 TINY_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
             b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+TINY_PNG = bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc0000003010100c9fe92ef0000000049454e44ae426082')
 RULEBOOK_URL = 'https://www.usapowerlifting.com/assets/general/PDFs/USAPL-Rulebook-v2026.2.pdf'
 results=[]
 def check(name,cond,detail=''):
@@ -507,6 +508,48 @@ async def main():
     check('no JS errors (notes box)',not nerrs,nerrs)
     await nctx.close()
 
+    # ================= 6g. Info tab: screenshots =================
+    import struct, zlib
+    def png(w,h,rgb):
+        raw=b''.join(b'\x00'+bytes(rgb)*w for _ in range(h))
+        ch=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+        return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b'')
+    ictx=await newctx(); ierrs=[]; ip=await page(ictx,ierrs)
+    await ip.goto(URL); await ip.wait_for_timeout(300)
+    await ip.evaluate("keepQualifyingCache(examplePlan());savePlan();render()")
+    await ip.click('nav button:has-text("Info")')
+    check('Info tab: empty state + add button',await ip.locator('.card.empty:has-text("No screenshots yet")').count()==1 and await ip.locator('#shotFile').count()==1)
+    await ip.set_input_files('#shotFile',files=[{'name':'schedule.png','mimeType':'image/png','buffer':png(40,60,(200,30,30))},
+                                                {'name':'map.png','mimeType':'image/png','buffer':png(60,40,(30,30,200))}]); await ip.wait_for_timeout(400)
+    check('two screenshots added and shown',await ip.locator('.shot').count()==2 and 'Added 2' in await ip.locator('#shotsMsg').inner_text())
+    await ip.set_input_files('#shotFile',files=[{'name':'notes.txt','mimeType':'text/plain','buffer':b'hi'}]); await ip.wait_for_timeout(300)
+    check('non-images are refused',"isn't an image" in await ip.locator('#shotsMsg').inner_text() and await ip.locator('.shot').count()==2)
+    cap=ip.locator('.shot input[data-shot-caption]').first
+    await cap.fill('Flight B order'); await cap.press('Tab'); await ip.wait_for_timeout(200)
+    lid=await E(ip,"state.lifters[1].id")
+    await ip.locator('.shot select[data-shot-about]').first.select_option(lid); await ip.wait_for_timeout(300)
+    await ip.reload(); await ip.wait_for_timeout(500); await ip.click('nav button:has-text("Info")')
+    check('screenshots, caption and lifter tag survive a reload',await ip.locator('.shot').count()==2 and await ip.locator('.shot input[data-shot-caption]').first.input_value()=='Flight B order'
+          and await ip.locator('.shot select[data-shot-about]').first.input_value()==lid)
+    check('filter chips: All / General / tagged lifter',await ip.locator('.chip').count()==3)
+    await ip.locator('.chip').nth(2).click()
+    check('filtering by lifter shows only theirs',await ip.locator('.shot').count()==1)
+    await ip.locator('.chip').first.click()
+    await ip.locator('.shot-thumb').first.click()
+    check('tap opens full-screen viewer with caption and 1 of 2',await ip.locator('.shot-viewer:has-text("Flight B order"):has-text("1 of 2")').count()==1)
+    await ip.keyboard.press('ArrowRight')
+    check('arrow / › moves to the next one',await ip.locator('.shot-viewer:has-text("2 of 2")').count()==1)
+    await ip.keyboard.press('Escape')
+    check('Escape closes the viewer',await ip.locator('.shot-viewer').count()==0)
+    await ip.locator('.shot [data-act=askConfirm]').first.click()
+    await ip.locator('.shot .confirm [data-act=deleteShot]').click(); await ip.wait_for_timeout(300)
+    await ip.reload(); await ip.wait_for_timeout(500); await ip.click('nav button:has-text("Info")')
+    check('delete asks first, then removes it for good',await ip.locator('.shot').count()==1)
+    check('screenshots are not saved inside the plan','image/png' not in (await E(ip,"localStorage.getItem('meetHandler.v1')")) and 'Flight B' not in (await E(ip,"localStorage.getItem('meetHandler.v1')")))
+    check('rulebook still works alongside screenshots (same device storage)',await E(ip,"deviceStore('files','readonly',s=>s.count()).then(n=>n>=0)"))
+    check('no JS errors (Info tab)',not ierrs,ierrs)
+    await ictx.close()
+
     # ================= 6e. Rulebook tab =================
     rctx=await newctx(); rerrs=[]; rp=await page(rctx,rerrs)
     await rp.goto(URL); await rp.wait_for_timeout(300)
@@ -691,6 +734,8 @@ async def main():
     # ================= 13. offline + updates (service worker) =================
     ctx=await newctx(); errs=[]; pg=await page(ctx,errs)
     await pg.goto(URL); await pg.wait_for_timeout(300); await pg.click('nav button:has-text("Save / Load")'); await pg.click('[data-act=loadExample]')
+    await pg.click('nav button:has-text("Info")')
+    await pg.set_input_files('#shotFile',files=[{'name':'s.png','mimeType':'image/png','buffer':TINY_PNG}]); await pg.wait_for_timeout(300)
     await pg.click('nav button:has-text("Rulebook")')
     await pg.set_input_files('#rulebookFile',files=[{'name':'USAPL-Rulebook-v2026.2.pdf','mimeType':'application/pdf','buffer':TINY_PDF}]); await pg.wait_for_timeout(300)
     await pg.wait_for_function("offlineStatus==='ready'",timeout=10000); await pg.reload(); await pg.wait_for_timeout(500)
@@ -699,6 +744,9 @@ async def main():
     check('service worker cached every app file',all(f'/{p}' in cached for p in ['css/styles.css','js/main.js','js/view-timeline.js','js/storage.js','js/view-guide.js']),cached)
     await ctx.set_offline(True); await pg.reload(); await pg.wait_for_timeout(600)
     check('reload with no network: app + plan still there',await E(pg,"state.lifters.length")==2)
+    await pg.click('nav button:has-text("Rulebook")')
+    await pg.click('nav button:has-text("Info")')
+    check('screenshots open offline too',await pg.locator('.shot img').count()==1)
     await pg.click('nav button:has-text("Rulebook")')
     check('rulebook stored before going offline still opens offline',await pg.locator('.card:has-text("Version 2026.2")').count()==1)
     await ctx.set_offline(False)

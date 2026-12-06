@@ -9,12 +9,19 @@
 
 const ACTIONS = {
   /* ----- navigation ----- */
-  tab(b) { state.ui.tab = b.dataset.tab; backupMessage = ''; rulebookMessage = ''; openEventKey = null; window.scrollTo(0, 0); },
+  tab(b) { state.ui.tab = b.dataset.tab; backupMessage = ''; rulebookMessage = ''; shotsMessage = ''; openShotId = null; openEventKey = null; window.scrollTo(0, 0); },
   /* ----- event popup & Now tab (view-only: nothing saved) ----- */
   showEvent(b) { openEventKey = b.dataset.ev; return renderOnly(); },
   closeEventPopup() { openEventKey = null; return renderOnly(); },
   openLifterFromPopup(b) { openEventKey = null; state.ui.sel = b.dataset.id; state.ui.tab = 'lifters'; window.scrollTo(0, 0); },
   clearNowPreview() { nowPreview = ''; return renderOnly(); },
+  /* ----- Info tab screenshots (stored on this device, not in the plan) ----- */
+  openShot(b) { openShotId = b.dataset.id; return renderOnly(); },
+  closeShot() { openShotId = null; return renderOnly(); },
+  prevShot() { stepShot(-1); return renderOnly(); },
+  nextShot() { stepShot(1); return renderOnly(); },
+  shotsFilter(b) { shotsFilter = b.dataset.f; return renderOnly(); },
+  deleteShot(b) { deleteShot(b.dataset.id).then(() => { shotsMessage = 'Screenshot deleted.'; render(); }); return false; },
   /* ----- rulebook (stored on this device, not in the plan) ----- */
   rulebookDownload() { if (!rulebookBusy) rulebookFromUSAPL(); return false; },
   rulebookRemove() { removeRulebook().then(() => { rulebookMessage = 'Removed from this device.'; render(); }); return false; },
@@ -377,6 +384,18 @@ function onFieldEvent(e) {
   const el = e.target;
   if (el.id === 'importFile') { if (e.type === 'change') onFileChosen(e); return; }
   if (el.id === 'nowPreview') { if (e.type === 'change') { nowPreview = el.value; render(); } return; }   // not saved
+  if (el.id === 'shotFile') {
+    if (e.type === 'change') { const files = [...el.files]; el.value = ''; addShots(files); }
+    return;
+  }
+  if (el.dataset?.shotCaption) {
+    if (e.type === 'change') { updateShot(el.dataset.shotCaption, { caption: el.value }); render(); }
+    return;
+  }
+  if (el.dataset?.shotAbout) {
+    if (e.type === 'change') { updateShot(el.dataset.shotAbout, { about: el.value }); render(); }
+    return;
+  }
   if (el.id === 'rulebookFile') {
     if (e.type === 'change') { const f = el.files[0]; el.value = ''; rulebookFromFile(f); }
     return;
@@ -413,6 +432,10 @@ function onFileChosen(e) {
 function attachEventHandlers() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && openEventKey) { openEventKey = null; render(); }
+    if (openShotId && ['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      if (e.key === 'Escape') openShotId = null; else stepShot(e.key === 'ArrowLeft' ? -1 : 1);
+      render();
+    }
   });
   const view = document.getElementById('view');
   view.addEventListener('focusin', onFieldFocus);
@@ -421,4 +444,10 @@ function attachEventHandlers() {
   window.addEventListener('resize', () => fitNotesBoxes());
   view.addEventListener('change', onFieldEvent);
   document.addEventListener('click', onClick);
+  // Info tab: paste a screenshot straight from the clipboard (computers)
+  document.addEventListener('paste', e => {
+    if (state.ui.tab !== 'info') return;
+    const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type));
+    if (files.length) { e.preventDefault(); addShots(files); }
+  });
 }

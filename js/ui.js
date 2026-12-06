@@ -10,7 +10,7 @@
    and puts the cursor back where it was, so typing isn't interrupted.
    ===================================================================== */
 
-const TABS = [['now', 'Now'], ['lifters', 'Lifters'], ['meet', 'Meet & Flights'], ['timeline', 'Timeline'], ['data', 'Save / Load'], ['rulebook', 'Rulebook'], ['guide', 'Guide']];
+const TABS = [['now', 'Now'], ['lifters', 'Lifters'], ['meet', 'Meet & Flights'], ['timeline', 'Timeline'], ['info', 'Info'], ['data', 'Save / Load'], ['rulebook', 'Rulebook'], ['guide', 'Guide']];
 
 /** Message shown once at the top (e.g. "this plan was made by a newer version"). */
 let pageNotice = '';
@@ -165,7 +165,7 @@ function scopeObject(scope) {
 
 /* ---------- Rendering ---------- */
 
-const VIEWS = { now: () => viewNow(), lifters: () => viewLifters(), meet: () => viewMeet(), timeline: () => viewTimeline(), data: () => viewData(), rulebook: () => viewRulebook(), guide: () => viewGuide() };
+const VIEWS = { now: () => viewNow(), lifters: () => viewLifters(), meet: () => viewMeet(), timeline: () => viewTimeline(), data: () => viewData(), rulebook: () => viewRulebook(), info: () => viewShots(), guide: () => viewGuide() };
 
 /** Rebuild header, tabs and the current tab, keeping focus/cursor and open <details>. */
 function render() {
@@ -176,7 +176,7 @@ function render() {
   const view = VIEWS[state.ui.tab] || VIEWS.lifters;
   const notice = pageNotice ? `<div class="warnbox noprint">${esc(pageNotice)} ${button('OK', 'dismissNotice', {}, 'btn sm')}</div>` : '';
   morphHTML(document.getElementById('view'), notice + view());   // in place: keeps the field you're typing in
-  document.getElementById('popup').innerHTML = eventPopupHTML();
+  document.getElementById('popup').innerHTML = shotViewerHTML() || eventPopupHTML();
   fitNotesBoxes(document.getElementById('view'));
   restoreFocus(keep);
 }

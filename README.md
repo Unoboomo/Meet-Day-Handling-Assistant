@@ -48,7 +48,8 @@ load in the order listed in `index.html`:
 | `js/events.js` | The combined list of warm-ups and attempts, and overlap detection |
 | `js/morph.js` | Updates the page in place, so the box you're typing in is never replaced (keeps the phone keyboard steady) |
 | `js/ui.js` | Form-field builders and `render()` |
-| `js/view-*.js` | One file per tab: Now, Lifters, Meet & Flights, Timeline, Save / Load, Rulebook, Guide |
+| `js/view-*.js` | One file per tab: Now, Lifters, Meet & Flights, Timeline, Info, Save / Load, Rulebook, Guide |
+| `js/device-store.js` | Big files kept on the device (rulebook PDF, Info-tab screenshots); not part of plans or backups |
 | `js/report.js` | The printable plan (PDF) |
 | `js/actions.js` | What every button does; typing in fields; offline copy |
 | `js/main.js` | Start-up |
@@ -82,6 +83,6 @@ python -m playwright install chromium
 python tests/run_tests.py
 ```
 
-The suite runs the real app in a headless browser (232 checks): the maths, every feature,
+The suite runs the real app in a headless browser (246 checks): the maths, every feature,
 upgrading old and damaged saved plans, offline mode and app updates. It uses
 `tests/mock-usapl-sheet.csv` instead of the live USAPL sheet. Run it after any change.

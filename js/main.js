@@ -68,6 +68,7 @@ async function start() {
   attachEventHandlers();
   state = await loadStartingPlan();
   await loadRulebookInfo();       // is a rulebook PDF stored on this device?
+  await loadShots();              // screenshots on the Info tab (also stored on this device)
   savePlan();          // writes back any upgrade / filled-in defaults
   saveBackup();        // today's automatic backup (once per day)
   render();

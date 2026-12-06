@@ -10,7 +10,7 @@ const CORE = [
   './css/styles.css',
   './js/util.js', './js/units.js', './js/storage.js', './js/schedule.js', './js/results.js',
   './js/qualifying.js', './js/csv.js', './js/events.js', './js/morph.js', './js/ui.js',
-  './js/view-lifters.js', './js/view-meet.js', './js/view-timeline.js', './js/view-now.js', './js/view-data.js', './js/view-guide.js', './js/view-rulebook.js',
+  './js/view-lifters.js', './js/view-meet.js', './js/view-timeline.js', './js/view-now.js', './js/view-data.js', './js/view-guide.js', './js/device-store.js', './js/view-rulebook.js', './js/view-shots.js',
   './js/report.js', './js/actions.js', './js/main.js',
 ];
 
